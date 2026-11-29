@@ -507,7 +507,7 @@
 </div>
 
 <div class="bottom-wrap">
-  <div class="copyright-stamp" aria-hidden="true">© SOLVOKIT</div>
+  <div class="copyright-stamp" aria-hidden="true">© Joe Ham</div>
   <div class="bottom-bar">
     <!-- 내 위치: GPS 조준점 -->
     <button class="action-btn btn-gps" onclick="moveToMyLocation()" title="내 위치" aria-label="내 위치">
@@ -791,6 +791,7 @@
 
       navigator.geolocation.getCurrentPosition(
         pos => {
+          if (measureMode !== 'walk') return;
           const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
           showYellowDot(loc, pos.coords.accuracy, 0);
           map.setCenter(loc);
@@ -1223,13 +1224,23 @@
     saveStateToStorage();
   }
 
-  function clearCurrent(keepAddress = false) {
+  function clearCurrent(keepAddress = false, resetMode = false) {
+    draggingIndex = null;
+    pendingDrag = null;
+    if (map) map.setDraggable(true);
+
+    if (resetMode) {
+      measureMode = 'manual';
+      renderMeasureModeUI();
+    }
+
     state.points = [];
     state.overlays.forEach(ov => ov.setMap(null));
     state.overlays = [];
-    if (measureMode === 'walk') {
-      lastWalkAutoPoint = null;
-    }
+    if (state.polygon) state.polygon.setPath([]);
+    if (state.perimeterLine) state.perimeterLine.setPath([]);
+
+    lastWalkAutoPoint = null;
     if (!keepAddress) {
       currentJibun = '';
       document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
@@ -1337,7 +1348,7 @@
         const searchedRoad = result[0].road_address ? result[0].road_address.address_name : '';
         const nextAddr = searchedJibun || searchedRoad || query;
 
-        clearCurrent(true);
+        clearCurrent(true, true);
         currentJibun = nextAddr;
         document.getElementById('addressText').innerText = nextAddr;
         map.setCenter(coords);
