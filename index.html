@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0284c7" />
-  <link rel="manifest" href="./manifest.json" />a
+  <link rel="manifest" href="./manifest.json" />
   <title>농지 주소·면적 측정기</title>
   <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=25bd6279b09da3619d1cfc1619d628f2&libraries=services"></script>
   <style>
@@ -358,25 +358,24 @@
         0 1px 4px rgba(0, 0, 0, 0.8);
     }
 
-    /* 노란 내 위치 점 오른쪽 2줄 태그 (오차 / 자동간격) */
+    /* 노란 내 위치 점 오른쪽 GPS 오차(±m) 1줄 캡슐 태그 */
     .gps-side-card {
       position: absolute;
       left: 22px;
       top: 50%;
       transform: translateY(-50%);
       display: none;
-      flex-direction: column;
-      gap: 2px;
-      padding: 3px 6px;
-      border-radius: 7px;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 999px;
       background: rgba(15, 23, 42, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.25);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
       white-space: nowrap;
-      line-height: 1.15;
+      line-height: 1.2;
     }
     .gps-side-card.show {
-      display: flex;
+      display: inline-flex;
     }
     .gps-side-acc {
       font-size: 9.5px;
@@ -388,15 +387,6 @@
     }
     .gps-side-acc.bad {
       color: #fda4af;
-    }
-    .gps-side-step {
-      display: none;
-      font-size: 9.5px;
-      font-weight: 800;
-      color: #bae6fd;
-    }
-    .gps-side-step.show {
-      display: block;
     }
 
     body.capture-mode .yellow-dot-wrap,
@@ -647,7 +637,7 @@
     return step;
   }
 
-  /* 노란 내 위치 점 오른쪽 2줄 태그 갱신 (1줄: ±오차, 2줄: 자동간격) */
+  /* 노란 내 위치 점 오른쪽 GPS 오차(±m) 1줄 태그 갱신 */
   function syncYellowDotSideCard(accuracyMeters, autoHideMs = 0) {
     if (typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters) && accuracyMeters > 0) {
       lastGpsAccuracy = Math.max(1, Math.round(accuracyMeters));
@@ -655,39 +645,28 @@
 
     const card = myLocationOverlay ? myLocationOverlay._sideCard : null;
     const accEl = myLocationOverlay ? myLocationOverlay._accEl : null;
-    const stepEl = myLocationOverlay ? myLocationOverlay._stepEl : null;
-    if (!card || !accEl || !stepEl) return;
+    if (!card || !accEl) return;
 
-    if (lastGpsAccuracy === null && measureMode !== 'walk') {
+    if (lastGpsAccuracy === null) {
       card.classList.remove('show');
       return;
     }
 
-    if (lastGpsAccuracy !== null) {
-      accEl.textContent = `±${lastGpsAccuracy}m`;
-      accEl.classList.remove('warn', 'bad');
-      if (lastGpsAccuracy >= 15) {
-        accEl.classList.add('bad');
-      } else if (lastGpsAccuracy >= 8) {
-        accEl.classList.add('warn');
-      }
-    } else {
-      accEl.textContent = '±--m';
+    accEl.textContent = `±${lastGpsAccuracy}m`;
+    accEl.classList.remove('warn', 'bad');
+    if (lastGpsAccuracy >= 15) {
+      accEl.classList.add('bad');
+    } else if (lastGpsAccuracy >= 8) {
+      accEl.classList.add('warn');
     }
 
-    if (measureMode === 'walk') {
-      const step = getWalkStepMeters();
-      stepEl.textContent = `자동 ${step.toFixed(1)}m`;
-      stepEl.classList.add('show');
-      card.classList.add('show');
-      clearTimeout(gpsCardHideTimer);
-      return;
-    }
-
-    stepEl.classList.remove('show');
     card.classList.add('show');
 
     clearTimeout(gpsCardHideTimer);
+    if (measureMode === 'walk') {
+      return;
+    }
+
     if (autoHideMs > 0) {
       gpsCardHideTimer = setTimeout(() => {
         if (measureMode !== 'walk' && card) {
@@ -731,7 +710,6 @@
           showYellowDot(loc, pos.coords.accuracy, 0);
           map.setCenter(loc);
           map.setLevel(1);
-          syncYellowDotSideCard(pos.coords.accuracy, 0);
           if (state.points.length === 0) {
             addPoint(loc);
             lastWalkAutoPoint = loc;
@@ -757,7 +735,6 @@
   function handleWalkAutoTracking(loc) {
     if (measureMode !== 'walk' || isCaptureMode || !loc) return;
     const stepMeters = getWalkStepMeters();
-    syncYellowDotSideCard(null, 0);
 
     if (!lastWalkAutoPoint) {
       lastWalkAutoPoint = state.points.length > 0
@@ -968,7 +945,6 @@
 
     kakao.maps.event.addListener(map, 'zoom_changed', function () {
       updateZoomBadge();
-      syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
       saveStateToStorage();
     });
 
@@ -1148,8 +1124,6 @@
       perimeterWrap.style.display = 'none';
       perimeterM.innerText = '0.0';
     }
-
-    syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
   }
 
   function undoPoint() {
@@ -1218,7 +1192,6 @@
       '<div class="yellow-dot-core"></div>' +
       '<div class="gps-side-card" aria-hidden="true">' +
         '<span class="gps-side-acc">±--m</span>' +
-        '<span class="gps-side-step">자동 2.5m</span>' +
       '</div>';
 
     myLocationOverlay = new kakao.maps.CustomOverlay({
@@ -1230,7 +1203,6 @@
     });
     myLocationOverlay._sideCard = content.querySelector('.gps-side-card');
     myLocationOverlay._accEl = content.querySelector('.gps-side-acc');
-    myLocationOverlay._stepEl = content.querySelector('.gps-side-step');
     myLocationOverlay.setMap(map);
     syncYellowDotSideCard(accuracyMeters, autoHideMs);
   }
