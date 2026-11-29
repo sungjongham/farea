@@ -288,13 +288,40 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
     }
 
+    /* 짧은 토스트 안내 (확인 팝업 없이 하단 바 위 표시) */
+    .toast-banner {
+      position: fixed;
+      left: 50%;
+      bottom: calc(74px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(8px);
+      z-index: 30;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+    .toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
     /* 캡처모드: 모든 편집/제어 메뉴, 중앙 십자선 및 카피라이트 숨김 */
     body.capture-mode .addr-actions,
     body.capture-mode .search-wrap,
     body.capture-mode .right-panel,
     body.capture-mode .bottom-wrap,
     body.capture-mode .center-crosshair,
-    body.capture-mode .copyright-stamp {
+    body.capture-mode .copyright-stamp,
+    body.capture-mode .toast-banner {
       display: none !important;
     }
     body.capture-mode .addr-row {
@@ -553,6 +580,8 @@
   </div>
 </div>
 
+<div class="toast-banner" id="toastBanner" aria-live="polite"></div>
+
 <!-- 편집 복귀: 되돌리기 화살표 아이콘 -->
 <button class="exit-capture-btn" onclick="toggleCaptureMode()" title="편집 복귀" aria-label="편집 복귀">
   <svg viewBox="0 0 24 24">
@@ -565,6 +594,9 @@
   const STORAGE_KEY = 'farea_saved_state_v1';
   const HISTORY_KEY = 'farea_search_history_v1';
   const MAX_HISTORY = 10;
+  const MAX_JUMP_METERS = 200;        // 2번째 점 이후 직전 점 대비 최대 허용 거리(m)
+  const INSERT_MAX_LEVEL = 2;         // 중간 점 끼워 넣기 허용 최대 줌 레벨 (L1~L2)
+  const INSERT_MAX_PX = 14;           // 선분과 탭 지점 간 화면상 최대 거리(px)
 
   let map, geocoder, myLocationOverlay = null, watchId = null;
   let mapInitialized = false;
@@ -580,6 +612,7 @@
   let lastWalkAutoPoint = null;
   let lastGpsAccuracy = null;
   let gpsCardHideTimer = null;
+  let toastHideTimer = null;
   const DRAG_THRESHOLD_PX = 6;
 
   const state = {
@@ -588,6 +621,17 @@
     polygon: null,
     perimeterLine: null
   };
+
+  function showToast(message, durationMs = 1700) {
+    const el = document.getElementById('toastBanner');
+    if (!el || !message) return;
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(toastHideTimer);
+    toastHideTimer = setTimeout(() => {
+      el.classList.remove('show');
+    }, durationMs);
+  }
 
   function isValidCoord(lat, lng) {
     return (
@@ -613,6 +657,85 @@
       Math.sin(dLng / 2) * Math.sin(dLng / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
+  }
+
+  /* L1~L2 확대 상태에서 화면 픽셀 기준 가장 가까운 선분 사이에 끼워 넣을 인덱스 반환 */
+  function findNearestSegmentInsertIndex(clickLatLng) {
+    if (!map || !clickLatLng || state.points.length < 2) return -1;
+    if (map.getLevel() > INSERT_MAX_LEVEL) return -1;
+
+    const proj = map.getProjection();
+    if (!proj) return -1;
+    const clickPt = proj.containerPointFromCoords(clickLatLng);
+
+    let bestInsertIdx = -1;
+    let bestDistPx = Infinity;
+    const segCount = state.points.length >= 3 ? state.points.length : state.points.length - 1;
+
+    for (let i = 0; i < segCount; i++) {
+      const a = state.points[i];
+      const b = state.points[(i + 1) % state.points.length];
+      const ptA = proj.containerPointFromCoords(a);
+      const ptB = proj.containerPointFromCoords(b);
+
+      const vx = ptB.x - ptA.x;
+      const vy = ptB.y - ptA.y;
+      const wx = clickPt.x - ptA.x;
+      const wy = clickPt.y - ptA.y;
+      const lenSq = vx * vx + vy * vy;
+      if (lenSq === 0) continue;
+
+      let t = (wx * vx + wy * vy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+
+      const projX = ptA.x + t * vx;
+      const projY = ptA.y + t * vy;
+      const distPx = Math.hypot(clickPt.x - projX, clickPt.y - projY);
+
+      if (distPx <= INSERT_MAX_PX && distPx < bestDistPx) {
+        bestDistPx = distPx;
+        bestInsertIdx = i + 1;
+      }
+    }
+
+    return bestInsertIdx;
+  }
+
+  function createVertexOverlay(latLng) {
+    const hitEl = document.createElement('div');
+    hitEl.className = 'pt-dot-hit';
+    hitEl.innerHTML = '<div class="pt-dot-total"></div>';
+
+    const overlay = new kakao.maps.CustomOverlay({
+      position: latLng,
+      content: hitEl,
+      xAnchor: 0.5,
+      yAnchor: 0.5,
+      zIndex: 4
+    });
+
+    hitEl.addEventListener('pointerdown', function (e) {
+      if (isCaptureMode) return;
+      e.stopPropagation();
+      const currentIdx = state.overlays.indexOf(overlay);
+      if (currentIdx === -1) return;
+      pendingDrag = {
+        index: currentIdx,
+        startX: e.clientX,
+        startY: e.clientY
+      };
+    });
+
+    overlay.setMap(map);
+    return overlay;
+  }
+
+  function syncVertexOverlays() {
+    state.overlays.forEach((ov, idx) => {
+      if (state.points[idx]) {
+        ov.setPosition(state.points[idx]);
+      }
+    });
   }
 
   /* 규칙형 도보 자동 간격: 지도 확대 레벨(map.getLevel) + 누적 핀 개수 상한 */
@@ -710,6 +833,7 @@
           showYellowDot(loc, pos.coords.accuracy, 0);
           map.setCenter(loc);
           map.setLevel(1);
+          updateAddressFromCoord(loc);
           if (state.points.length === 0) {
             addPoint(loc);
             lastWalkAutoPoint = loc;
@@ -740,6 +864,7 @@
       lastWalkAutoPoint = state.points.length > 0
         ? state.points[state.points.length - 1]
         : loc;
+      updateAddressFromCoord(loc);
       if (state.points.length === 0) {
         addPoint(loc);
       }
@@ -882,7 +1007,9 @@
           if (pt && isValidCoord(pt.lat, pt.lng)) {
             addPoint(new kakao.maps.LatLng(pt.lat, pt.lng), {
               skipSave: true,
-              skipAddressLookup: idx === 0 && Boolean(saved.address)
+              skipAddressLookup: idx === 0 && Boolean(saved.address),
+              bypassJumpGuard: true,
+              bypassInsert: true
             });
           }
         });
@@ -1048,36 +1175,31 @@
 
   function addPoint(latLng, options = {}) {
     if (!map || !latLng) return;
-    const pointIndex = state.points.length;
-    state.points.push(latLng);
 
-    const hitEl = document.createElement('div');
-    hitEl.className = 'pt-dot-hit';
-    hitEl.innerHTML = '<div class="pt-dot-total"></div>';
+    // 2번째 점(state.points.length >= 1) 이후부터 직전 점과 MAX_JUMP_METERS 초과 시 튐 차단
+    if (!options.bypassJumpGuard && state.points.length >= 1) {
+      const prevPt = state.points[state.points.length - 1];
+      const jumpDist = distanceMetersBetween(prevPt, latLng);
+      if (jumpDist > MAX_JUMP_METERS) {
+        showToast(`직전 점과 ${Math.round(jumpDist)}m 떨어져 찍히지 않았습니다`);
+        return;
+      }
+    }
 
-    hitEl.addEventListener('pointerdown', function (e) {
-      if (isCaptureMode) return;
-      e.stopPropagation();
-      const currentIdx = state.overlays.indexOf(overlay);
-      if (currentIdx === -1) return;
-      pendingDrag = {
-        index: currentIdx,
-        startX: e.clientX,
-        startY: e.clientY
-      };
-    });
+    const insertIdx = options.bypassInsert ? -1 : findNearestSegmentInsertIndex(latLng);
+    const overlay = createVertexOverlay(latLng);
 
-    const overlay = new kakao.maps.CustomOverlay({
-      position: latLng,
-      content: hitEl,
-      xAnchor: 0.5,
-      yAnchor: 0.5,
-      zIndex: 4
-    });
-    overlay.setMap(map);
-    state.overlays.push(overlay);
+    if (insertIdx > 0) {
+      state.points.splice(insertIdx, 0, latLng);
+      state.overlays.splice(insertIdx, 0, overlay);
+      syncVertexOverlays();
+      showToast('선 중간에 점을 끼워 넣었습니다');
+    } else {
+      state.points.push(latLng);
+      state.overlays.push(overlay);
+    }
 
-    if (pointIndex === 0 && !options.skipAddressLookup) {
+    if (!options.skipAddressLookup) {
       updateAddressFromCoord(latLng, options.skipSave);
     } else if (!options.skipSave) {
       saveStateToStorage();
@@ -1141,6 +1263,8 @@
     if (state.points.length === 0) {
       currentJibun = '';
       document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
+    } else {
+      updateAddressFromCoord(state.points[state.points.length - 1]);
     }
     updateCalculations();
     saveStateToStorage();
@@ -1233,6 +1357,7 @@
         showYellowDot(loc, pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
         map.setCenter(loc);
         map.setLevel(1);
+        updateAddressFromCoord(loc);
         startWatchMyLocation();
         saveStateToStorage();
       },
