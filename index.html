@@ -55,41 +55,14 @@
       box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
     }
     .addr-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
       background: #f1f5f9;
       border: 1px solid #cbd5e1;
-      padding: 6px 8px; border-radius: 10px; margin-bottom: 6px;
+      padding: 6px 10px; border-radius: 10px; margin-bottom: 6px;
     }
     .addr-text {
       font-size: 13px; font-weight: 800; color: #0f172a;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;
-      min-width: 0;
-    }
-    .gps-badge {
-      display: none;
-      flex-shrink: 0;
-      padding: 3px 7px;
-      border-radius: 999px;
-      font-size: 10.5px;
-      font-weight: 900;
-      letter-spacing: -0.2px;
-      border: 1px solid #86efac;
-      background: #dcfce7;
-      color: #166534;
-    }
-    .gps-badge.show {
-      display: inline-flex;
-      align-items: center;
-    }
-    .gps-badge.warn {
-      background: #fef3c7;
-      border-color: #fcd34d;
-      color: #92400e;
-    }
-    .gps-badge.bad {
-      background: #ffe4e6;
-      border-color: #fda4af;
-      color: #9f1239;
     }
     .addr-actions { display: flex; gap: 4px; flex-shrink: 0; }
     .mini-btn {
@@ -145,20 +118,6 @@
     }
     .area-title {
       font-size: 15px; font-weight: 900; color: #0f172a; flex-shrink: 0;
-      display: inline-flex; align-items: center; gap: 5px;
-    }
-    .walk-step-badge {
-      display: none;
-      padding: 2px 6px;
-      border-radius: 999px;
-      font-size: 10.5px;
-      font-weight: 900;
-      background: #fef9c3;
-      border: 1px solid #eab308;
-      color: #0f172a;
-    }
-    .walk-step-badge.show {
-      display: inline-block;
     }
     .area-values {
       font-size: 16px; font-weight: 900; color: #e11d48; text-align: right; letter-spacing: -0.3px;
@@ -329,15 +288,13 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
     }
 
-    /* 캡처모드: 모든 편집/제어 메뉴, 중앙 십자선, 카피라이트, GPS오차 및 자동간격 숨김 */
+    /* 캡처모드: 모든 편집/제어 메뉴, 중앙 십자선 및 카피라이트 숨김 */
     body.capture-mode .addr-actions,
     body.capture-mode .search-wrap,
     body.capture-mode .right-panel,
     body.capture-mode .bottom-wrap,
     body.capture-mode .center-crosshair,
-    body.capture-mode .copyright-stamp,
-    body.capture-mode .gps-badge,
-    body.capture-mode .walk-step-badge {
+    body.capture-mode .copyright-stamp {
       display: none !important;
     }
     body.capture-mode .addr-row {
@@ -400,6 +357,48 @@
         0 0 0 1px rgba(255, 255, 255, 0.85),
         0 1px 4px rgba(0, 0, 0, 0.8);
     }
+
+    /* 노란 내 위치 점 오른쪽 2줄 태그 (오차 / 자동간격) */
+    .gps-side-card {
+      position: absolute;
+      left: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      padding: 3px 6px;
+      border-radius: 7px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+      white-space: nowrap;
+      line-height: 1.15;
+    }
+    .gps-side-card.show {
+      display: flex;
+    }
+    .gps-side-acc {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #86efac;
+    }
+    .gps-side-acc.warn {
+      color: #fde047;
+    }
+    .gps-side-acc.bad {
+      color: #fda4af;
+    }
+    .gps-side-step {
+      display: none;
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #bae6fd;
+    }
+    .gps-side-step.show {
+      display: block;
+    }
+
     body.capture-mode .yellow-dot-wrap,
     body.capture-mode .yellow-dot-pulse,
     body.capture-mode .yellow-dot-core {
@@ -411,6 +410,9 @@
     body.capture-mode .yellow-dot-core {
       display: block !important;
     }
+    body.capture-mode .gps-side-card {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
@@ -421,7 +423,6 @@
 <div class="top-panel">
   <div class="addr-row">
     <div class="addr-text" id="addressText">지도 터치 시 지번 표시</div>
-    <span class="gps-badge" id="gpsAccuracyBadge" title="실시간 GPS 오차 반경">±--m</span>
     <div class="addr-actions">
       <button class="mini-btn" onclick="toggleSearch()">검색</button>
     </div>
@@ -436,10 +437,7 @@
   </div>
 
   <div class="area-display">
-    <span class="area-title">
-      면적:
-      <span class="walk-step-badge" id="walkStepBadge">자동 2.5m</span>
-    </span>
+    <span class="area-title">면적:</span>
     <span class="area-values">
       <span id="totalM2">0.0 ㎡</span>
       <span class="area-pyeong">(<span id="totalPyeong">0.0</span> 평)</span>
@@ -590,7 +588,8 @@
   let searchHistory = [];
   let measureMode = 'manual'; // 'manual' | 'walk'
   let lastWalkAutoPoint = null;
-  let gpsBadgeHideTimer = null;
+  let lastGpsAccuracy = null;
+  let gpsCardHideTimer = null;
   const DRAG_THRESHOLD_PX = 6;
 
   const state = {
@@ -648,49 +647,54 @@
     return step;
   }
 
-  function renderWalkStepBadge() {
-    const badge = document.getElementById('walkStepBadge');
-    if (!badge) return;
-    if (measureMode === 'walk') {
-      const step = getWalkStepMeters();
-      badge.textContent = `자동 ${step.toFixed(1)}m`;
-      badge.classList.add('show');
-    } else {
-      badge.classList.remove('show');
+  /* 노란 내 위치 점 오른쪽 2줄 태그 갱신 (1줄: ±오차, 2줄: 자동간격) */
+  function syncYellowDotSideCard(accuracyMeters, autoHideMs = 0) {
+    if (typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters) && accuracyMeters > 0) {
+      lastGpsAccuracy = Math.max(1, Math.round(accuracyMeters));
     }
-  }
 
-  /* 실시간 GPS 오차(±m) 뱃지 갱신 */
-  function updateGpsAccuracyBadge(accuracyMeters, autoHideMs = 0) {
-    const badge = document.getElementById('gpsAccuracyBadge');
-    if (!badge) return;
-    if (typeof accuracyMeters !== 'number' || !Number.isFinite(accuracyMeters) || accuracyMeters <= 0) {
+    const card = myLocationOverlay ? myLocationOverlay._sideCard : null;
+    const accEl = myLocationOverlay ? myLocationOverlay._accEl : null;
+    const stepEl = myLocationOverlay ? myLocationOverlay._stepEl : null;
+    if (!card || !accEl || !stepEl) return;
+
+    if (lastGpsAccuracy === null && measureMode !== 'walk') {
+      card.classList.remove('show');
       return;
     }
-    const acc = Math.max(1, Math.round(accuracyMeters));
-    badge.textContent = `±${acc}m`;
-    badge.classList.remove('warn', 'bad');
-    if (acc >= 15) {
-      badge.classList.add('bad');
-    } else if (acc >= 8) {
-      badge.classList.add('warn');
-    }
-    badge.classList.add('show');
 
-    clearTimeout(gpsBadgeHideTimer);
-    if (autoHideMs > 0 && measureMode !== 'walk') {
-      gpsBadgeHideTimer = setTimeout(() => {
-        if (measureMode !== 'walk') {
-          badge.classList.remove('show');
+    if (lastGpsAccuracy !== null) {
+      accEl.textContent = `±${lastGpsAccuracy}m`;
+      accEl.classList.remove('warn', 'bad');
+      if (lastGpsAccuracy >= 15) {
+        accEl.classList.add('bad');
+      } else if (lastGpsAccuracy >= 8) {
+        accEl.classList.add('warn');
+      }
+    } else {
+      accEl.textContent = '±--m';
+    }
+
+    if (measureMode === 'walk') {
+      const step = getWalkStepMeters();
+      stepEl.textContent = `자동 ${step.toFixed(1)}m`;
+      stepEl.classList.add('show');
+      card.classList.add('show');
+      clearTimeout(gpsCardHideTimer);
+      return;
+    }
+
+    stepEl.classList.remove('show');
+    card.classList.add('show');
+
+    clearTimeout(gpsCardHideTimer);
+    if (autoHideMs > 0) {
+      gpsCardHideTimer = setTimeout(() => {
+        if (measureMode !== 'walk' && card) {
+          card.classList.remove('show');
         }
       }, autoHideMs);
     }
-  }
-
-  function hideGpsAccuracyBadge() {
-    clearTimeout(gpsBadgeHideTimer);
-    const badge = document.getElementById('gpsAccuracyBadge');
-    if (badge) badge.classList.remove('show');
   }
 
   function renderMeasureModeUI() {
@@ -701,7 +705,7 @@
     const isWalk = measureMode === 'walk';
     manualBtn.classList.toggle('active-manual', !isWalk);
     walkBtn.classList.toggle('active-walk', isWalk);
-    renderWalkStepBadge();
+    syncYellowDotSideCard(null, isWalk ? 0 : 8000);
   }
 
   function setMeasureMode(nextMode) {
@@ -724,11 +728,10 @@
       navigator.geolocation.getCurrentPosition(
         pos => {
           const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-          updateGpsAccuracyBadge(pos.coords.accuracy, 0);
-          showYellowDot(loc);
+          showYellowDot(loc, pos.coords.accuracy, 0);
           map.setCenter(loc);
           map.setLevel(1);
-          renderWalkStepBadge();
+          syncYellowDotSideCard(pos.coords.accuracy, 0);
           if (state.points.length === 0) {
             addPoint(loc);
             lastWalkAutoPoint = loc;
@@ -741,21 +744,20 @@
         () => {
           alert('도보 자동 측정을 위해 위치 권한을 허용해 주세요.');
           measureMode = 'manual';
-          hideGpsAccuracyBadge();
           renderMeasureModeUI();
         },
         { enableHighAccuracy: true, timeout: 8000 }
       );
     } else {
       lastWalkAutoPoint = null;
-      hideGpsAccuracyBadge();
+      syncYellowDotSideCard(null, 5000);
     }
   }
 
   function handleWalkAutoTracking(loc) {
     if (measureMode !== 'walk' || isCaptureMode || !loc) return;
     const stepMeters = getWalkStepMeters();
-    renderWalkStepBadge();
+    syncYellowDotSideCard(null, 0);
 
     if (!lastWalkAutoPoint) {
       lastWalkAutoPoint = state.points.length > 0
@@ -966,13 +968,12 @@
 
     kakao.maps.event.addListener(map, 'zoom_changed', function () {
       updateZoomBadge();
-      renderWalkStepBadge();
+      syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
       saveStateToStorage();
     });
 
     restoreStateFromStorage();
     updateZoomBadge();
-    renderWalkStepBadge();
     saveStateToStorage();
 
     window.addEventListener('pointermove', handlePointDragMove, { passive: false });
@@ -1033,11 +1034,10 @@
       if (measureMode === 'walk') {
         measureMode = 'manual';
         lastWalkAutoPoint = null;
-        hideGpsAccuracyBadge();
         renderMeasureModeUI();
       }
     } else {
-      renderWalkStepBadge();
+      syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
     }
     if (map) {
       setTimeout(() => map.relayout(), 50);
@@ -1149,7 +1149,7 @@
       perimeterM.innerText = '0.0';
     }
 
-    renderWalkStepBadge();
+    syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
   }
 
   function undoPoint() {
@@ -1203,16 +1203,24 @@
     document.getElementById('btnCadastral').classList.toggle('active', isCadastral);
   }
 
-  function showYellowDot(latLng) {
+  function showYellowDot(latLng, accuracyMeters = null, autoHideMs = 8000) {
     if (!map) return;
     if (myLocationOverlay) {
       myLocationOverlay.setPosition(latLng);
       myLocationOverlay.setMap(map);
+      syncYellowDotSideCard(accuracyMeters, autoHideMs);
       return;
     }
     const content = document.createElement('div');
     content.className = 'yellow-dot-wrap';
-    content.innerHTML = '<div class="yellow-dot-pulse"></div><div class="yellow-dot-core"></div>';
+    content.innerHTML =
+      '<div class="yellow-dot-pulse"></div>' +
+      '<div class="yellow-dot-core"></div>' +
+      '<div class="gps-side-card" aria-hidden="true">' +
+        '<span class="gps-side-acc">±--m</span>' +
+        '<span class="gps-side-step">자동 2.5m</span>' +
+      '</div>';
+
     myLocationOverlay = new kakao.maps.CustomOverlay({
       position: latLng,
       content: content,
@@ -1220,7 +1228,11 @@
       yAnchor: 0.5,
       zIndex: 5
     });
+    myLocationOverlay._sideCard = content.querySelector('.gps-side-card');
+    myLocationOverlay._accEl = content.querySelector('.gps-side-acc');
+    myLocationOverlay._stepEl = content.querySelector('.gps-side-step');
     myLocationOverlay.setMap(map);
+    syncYellowDotSideCard(accuracyMeters, autoHideMs);
   }
 
   function startWatchMyLocation() {
@@ -1230,8 +1242,7 @@
     watchId = navigator.geolocation.watchPosition(
       pos => {
         const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-        updateGpsAccuracyBadge(pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
-        showYellowDot(loc);
+        showYellowDot(loc, pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
         handleWalkAutoTracking(loc);
       },
       () => {},
@@ -1247,8 +1258,7 @@
     navigator.geolocation.getCurrentPosition(
       pos => {
         const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-        updateGpsAccuracyBadge(pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
-        showYellowDot(loc);
+        showYellowDot(loc, pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
         map.setCenter(loc);
         map.setLevel(1);
         startWatchMyLocation();
