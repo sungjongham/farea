@@ -1002,7 +1002,8 @@
         map.setLevel(clampedLevel);
       }
 
-      if (Array.isArray(saved.points) && saved.points.length > 0) {
+      const hasSavedPoints = Array.isArray(saved.points) && saved.points.length > 0;
+      if (hasSavedPoints) {
         saved.points.forEach((pt, idx) => {
           if (pt && isValidCoord(pt.lat, pt.lng)) {
             addPoint(new kakao.maps.LatLng(pt.lat, pt.lng), {
@@ -1013,13 +1014,15 @@
             });
           }
         });
-        if (typeof saved.address === 'string' && saved.address.trim()) {
-          currentJibun = saved.address.trim();
-          document.getElementById('addressText').innerText = currentJibun;
-        }
-        if (state.points[0]) {
-          map.setCenter(state.points[0]);
-        }
+      }
+
+      if (typeof saved.address === 'string' && saved.address.trim()) {
+        currentJibun = saved.address.trim();
+        document.getElementById('addressText').innerText = currentJibun;
+      }
+
+      if (hasSavedPoints && state.points[0]) {
+        map.setCenter(state.points[0]);
       }
     } catch (err) {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
@@ -1376,10 +1379,17 @@
     const query = rawQuery.trim();
     if (!query) return;
     geocoder.addressSearch(query, function (result, status) {
-      if (status === kakao.maps.services.Status.OK) {
+      if (status === kakao.maps.services.Status.OK && result[0]) {
         const coords = new kakao.maps.LatLng(result[0].y, result[0].x);
+        const searchedJibun = result[0].address ? result[0].address.address_name : '';
+        const searchedRoad = result[0].road_address ? result[0].road_address.address_name : '';
+        const nextAddr = searchedJibun || searchedRoad || query;
+
+        currentJibun = nextAddr;
+        document.getElementById('addressText').innerText = nextAddr;
         map.setCenter(coords);
         map.setLevel(1);
+        updateAddressFromCoord(coords);
         saveSearchHistoryItem(query);
         document.getElementById('searchWrap').classList.remove('open');
         saveStateToStorage();
