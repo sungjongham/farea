@@ -230,9 +230,24 @@
     /* 하단 영역: 선명한 스모크 글래스 + 고대비 포인트 4개 버튼 */
     .bottom-wrap {
       position: absolute; bottom: calc(10px + env(safe-area-inset-bottom)); left: 8px; right: 8px; z-index: 10;
-      display: flex; flex-direction: column; gap: 6px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
     }
+
+    /* [03] 카피라이트: 도면 스탬프 캡슐형 · 하단 메뉴 위 중앙 · 은은한 톤 · 캡처모드 숨김 */
+    .copyright-stamp {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: rgba(255, 255, 255, 0.56);
+      font-size: 9px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.25;
+      pointer-events: none; user-select: none;
+      backdrop-filter: blur(4px);
+    }
+
     .bottom-bar {
+      width: 100%;
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px;
     }
     .action-btn {
@@ -273,12 +288,13 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
     }
 
-    /* 캡처모드: 모든 편집/제어 메뉴 및 중앙 십자선 숨김 */
+    /* 캡처모드: 모든 편집/제어 메뉴, 중앙 십자선 및 카피라이트 숨김 */
     body.capture-mode .addr-actions,
     body.capture-mode .search-wrap,
     body.capture-mode .right-panel,
     body.capture-mode .bottom-wrap,
-    body.capture-mode .center-crosshair {
+    body.capture-mode .center-crosshair,
+    body.capture-mode .copyright-stamp {
       display: none !important;
     }
     body.capture-mode .addr-row {
@@ -307,7 +323,7 @@
       display: flex;
     }
 
-    /* 핀 포인트: 경계선을 가리지 않는 6.5px 고대비 점 + 28×28px 터치 영역 */
+    /* [02] 외곽 꼭짓점 마커 슬림화: 28×28px 터치 영역 유지 + 4.5px 슬림 포인트로 조준 오차 최소화 */
     .pt-dot-hit {
       width: 28px; height: 28px;
       display: flex; align-items: center; justify-content: center;
@@ -315,25 +331,42 @@
     }
     .pt-dot-hit:active { cursor: grabbing; }
     .pt-dot-total {
-      width: 6.5px; height: 6.5px; border-radius: 50%;
+      width: 4.5px; height: 4.5px; border-radius: 50%;
       background: #ff1e42;
-      border: 1.4px solid #ffffff;
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.72), 0 1px 4px rgba(0, 0, 0, 0.65);
+      border: 1px solid #ffffff;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.78), 0 1px 3px rgba(0, 0, 0, 0.7);
       pointer-events: none;
     }
 
+    /* [01] 내 위치 포인트: 소형화 + 고대비/진한 테두리 시인성 + 캡처모드 유지 */
     .yellow-dot-wrap {
-      position: relative; width: 26px; height: 26px;
+      position: relative; width: 18px; height: 18px;
       display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
     }
     .yellow-dot-pulse {
-      position: absolute; width: 26px; height: 26px; border-radius: 50%;
-      background: rgba(163, 230, 53, 0.35);
+      position: absolute; width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(250, 204, 21, 0.28);
+      border: 1px solid rgba(9, 13, 22, 0.45);
     }
     .yellow-dot-core {
-      position: relative; width: 14px; height: 14px; border-radius: 50%;
-      background: #a3e635; border: 2px solid #ffffff;
-      box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+      position: relative; width: 7.5px; height: 7.5px; border-radius: 50%;
+      background: #fde047;
+      border: 1.5px solid #090d16;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.85),
+        0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+    body.capture-mode .yellow-dot-wrap,
+    body.capture-mode .yellow-dot-pulse,
+    body.capture-mode .yellow-dot-core {
+      display: flex !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+    }
+    body.capture-mode .yellow-dot-pulse,
+    body.capture-mode .yellow-dot-core {
+      display: block !important;
     }
   </style>
 </head>
@@ -439,6 +472,7 @@
 </div>
 
 <div class="bottom-wrap">
+  <div class="copyright-stamp" aria-hidden="true">© SOLVOKIT</div>
   <div class="bottom-bar">
     <!-- 내 위치: GPS 조준점 -->
     <button class="action-btn btn-gps" onclick="moveToMyLocation()" title="내 위치" aria-label="내 위치">
