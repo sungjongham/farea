@@ -507,7 +507,7 @@
 </div>
 
 <div class="bottom-wrap">
-  <div class="copyright-stamp" aria-hidden="true">© Joe Ham</div>
+  <div class="copyright-stamp" aria-hidden="true">© Joe Ham · XXVI</div>
   <div class="bottom-bar">
     <!-- 내 위치: GPS 조준점 -->
     <button class="action-btn btn-gps" onclick="moveToMyLocation()" title="내 위치" aria-label="내 위치">
@@ -583,6 +583,8 @@
   let lastWalkAutoPoint = null;
   let lastGpsAccuracy = null;
   let gpsCardHideTimer = null;
+  let isSearchedSession = false;
+  let searchedCenter = null;
   const DRAG_THRESHOLD_PX = 6;
 
   const state = {
@@ -616,6 +618,18 @@
       Math.sin(dLng / 2) * Math.sin(dLng / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
+  }
+
+  function getRandomCoordAround(baseLatLng, minMeters = 8, maxMeters = 22) {
+    const target = baseLatLng || (map ? map.getCenter() : null);
+    if (!target) return null;
+    const dist = minMeters + Math.random() * Math.max(1, maxMeters - minMeters);
+    const bearing = Math.random() * Math.PI * 2;
+    const latRad = target.getLat() * Math.PI / 180;
+    const dLat = (dist * Math.cos(bearing)) / 111320;
+    const metersPerLng = Math.max(10000, 111320 * Math.cos(latRad));
+    const dLng = (dist * Math.sin(bearing)) / metersPerLng;
+    return new kakao.maps.LatLng(target.getLat() + dLat, target.getLng() + dLng);
   }
 
   /* L1 확대 상태에서 화면 픽셀 및 실제 거리 기준 가장 가까운 선분 사이에 끼워 넣을 인덱스 반환 */
@@ -785,9 +799,9 @@
         return;
       }
 
-      lastWalkAutoPoint = state.points.length > 0
-        ? state.points[state.points.length - 1]
-        : null;
+      isSearchedSession = false;
+      searchedCenter = null;
+      clearCurrent(true, false);
 
       navigator.geolocation.getCurrentPosition(
         pos => {
@@ -797,12 +811,8 @@
           map.setCenter(loc);
           map.setLevel(1);
           updateAddressFromCoord(loc);
-          if (state.points.length === 0) {
-            addPoint(loc);
-            lastWalkAutoPoint = loc;
-          } else if (!lastWalkAutoPoint) {
-            lastWalkAutoPoint = state.points[state.points.length - 1];
-          }
+          addPoint(loc, { bypassInsert: true });
+          lastWalkAutoPoint = loc;
           startWatchMyLocation();
           saveStateToStorage();
         },
@@ -823,19 +833,15 @@
     if (measureMode !== 'walk' || isCaptureMode || !loc) return;
     const stepMeters = getWalkStepMeters();
 
-    if (!lastWalkAutoPoint) {
-      lastWalkAutoPoint = state.points.length > 0
-        ? state.points[state.points.length - 1]
-        : loc;
+    if (!lastWalkAutoPoint || state.points.length === 0) {
+      lastWalkAutoPoint = loc;
       updateAddressFromCoord(loc);
-      if (state.points.length === 0) {
-        addPoint(loc);
-      }
+      addPoint(loc, { bypassInsert: true });
       return;
     }
 
     if (distanceMetersBetween(lastWalkAutoPoint, loc) >= stepMeters) {
-      addPoint(loc);
+      addPoint(loc, { bypassInsert: true });
       lastWalkAutoPoint = loc;
     }
   }
@@ -1031,6 +1037,12 @@
       if (searchWrap.classList.contains('open')) {
         searchWrap.classList.remove('open');
         return;
+      }
+      if (isSearchedSession && searchedCenter) {
+        const randSpot = getRandomCoordAround(searchedCenter, 8, 22);
+        if (randSpot) {
+          showYellowDot(randSpot, Math.round(4 + Math.random() * 5), 8000);
+        }
       }
       addPoint(mouseEvent.latLng);
     });
@@ -1242,6 +1254,8 @@
 
     lastWalkAutoPoint = null;
     if (!keepAddress) {
+      isSearchedSession = false;
+      searchedCenter = null;
       currentJibun = '';
       document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
     }
@@ -1320,6 +1334,9 @@
     navigator.geolocation.getCurrentPosition(
       pos => {
         const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+        isSearchedSession = false;
+        searchedCenter = null;
+        clearCurrent(true, false);
         showYellowDot(loc, pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
         map.setCenter(loc);
         map.setLevel(1);
@@ -1349,6 +1366,8 @@
         const nextAddr = searchedJibun || searchedRoad || query;
 
         clearCurrent(true, true);
+        isSearchedSession = true;
+        searchedCenter = coords;
         currentJibun = nextAddr;
         document.getElementById('addressText').innerText = nextAddr;
         map.setCenter(coords);
