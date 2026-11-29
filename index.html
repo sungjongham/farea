@@ -565,8 +565,9 @@
   const STORAGE_KEY = 'farea_saved_state_v1';
   const HISTORY_KEY = 'farea_search_history_v1';
   const MAX_HISTORY = 10;
-  const INSERT_MAX_LEVEL = 2;         // 중간 점 끼워 넣기 허용 최대 줌 레벨 (L1~L2)
-  const INSERT_MAX_PX = 14;           // 선분과 탭 지점 간 화면상 최대 거리(px)
+  const INSERT_MAX_LEVEL = 1;         // 중간 점 끼워 넣기 허용 최대 줌 레벨 (L1)
+  const INSERT_MAX_PX = 8;            // 선분과 탭 지점 간 화면상 최대 거리(px)
+  const INSERT_MAX_METERS = 12;       // 선분과 탭 지점 간 실제 최대 거리(m)
 
   let map, geocoder, myLocationOverlay = null, watchId = null;
   let mapInitialized = false;
@@ -617,7 +618,7 @@
     return R * c;
   }
 
-  /* L1~L2 확대 상태에서 화면 픽셀 기준 가장 가까운 선분 사이에 끼워 넣을 인덱스 반환 */
+  /* L1 확대 상태에서 화면 픽셀 및 실제 거리 기준 가장 가까운 선분 사이에 끼워 넣을 인덱스 반환 */
   function findNearestSegmentInsertIndex(clickLatLng) {
     if (!map || !clickLatLng || state.points.length < 2) return -1;
     if (map.getLevel() > INSERT_MAX_LEVEL) return -1;
@@ -649,8 +650,11 @@
       const projX = ptA.x + t * vx;
       const projY = ptA.y + t * vy;
       const distPx = Math.hypot(clickPt.x - projX, clickPt.y - projY);
+      if (distPx > INSERT_MAX_PX || distPx >= bestDistPx) continue;
 
-      if (distPx <= INSERT_MAX_PX && distPx < bestDistPx) {
+      const closestLatLng = proj.coordsFromContainerPoint(new kakao.maps.Point(projX, projY));
+      const distMeters = distanceMetersBetween(clickLatLng, closestLatLng);
+      if (distMeters <= INSERT_MAX_METERS) {
         bestDistPx = distPx;
         bestInsertIdx = i + 1;
       }
@@ -1219,15 +1223,17 @@
     saveStateToStorage();
   }
 
-  function clearCurrent() {
+  function clearCurrent(keepAddress = false) {
     state.points = [];
     state.overlays.forEach(ov => ov.setMap(null));
     state.overlays = [];
     if (measureMode === 'walk') {
       lastWalkAutoPoint = null;
     }
-    currentJibun = '';
-    document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
+    if (!keepAddress) {
+      currentJibun = '';
+      document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
+    }
     updateCalculations();
     saveStateToStorage();
   }
@@ -1331,6 +1337,7 @@
         const searchedRoad = result[0].road_address ? result[0].road_address.address_name : '';
         const nextAddr = searchedJibun || searchedRoad || query;
 
+        clearCurrent(true);
         currentJibun = nextAddr;
         document.getElementById('addressText').innerText = nextAddr;
         map.setCenter(coords);
