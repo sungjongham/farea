@@ -585,6 +585,7 @@
   let gpsCardHideTimer = null;
   let isSearchedSession = false;
   let searchedCenter = null;
+  let captureFixedYellowDot = null;
   const DRAG_THRESHOLD_PX = 6;
 
   const state = {
@@ -620,7 +621,7 @@
     return R * c;
   }
 
-  function getRandomCoordAround(baseLatLng, minMeters = 8, maxMeters = 22) {
+  function getRandomCoordAround(baseLatLng, minMeters = 6, maxMeters = 18) {
     const target = baseLatLng || (map ? map.getCenter() : null);
     if (!target) return null;
     const dist = minMeters + Math.random() * Math.max(1, maxMeters - minMeters);
@@ -801,6 +802,7 @@
 
       isSearchedSession = false;
       searchedCenter = null;
+      captureFixedYellowDot = null;
       clearCurrent(true, false);
 
       navigator.geolocation.getCurrentPosition(
@@ -1038,12 +1040,6 @@
         searchWrap.classList.remove('open');
         return;
       }
-      if (isSearchedSession && searchedCenter) {
-        const randSpot = getRandomCoordAround(searchedCenter, 8, 22);
-        if (randSpot) {
-          showYellowDot(randSpot, Math.round(4 + Math.random() * 5), 8000);
-        }
-      }
       addPoint(mouseEvent.latLng);
     });
 
@@ -1115,6 +1111,15 @@
         measureMode = 'manual';
         lastWalkAutoPoint = null;
         renderMeasureModeUI();
+      }
+      if (isSearchedSession && map) {
+        const baseCoord = searchedCenter || (state.points[0] || map.getCenter());
+        if (!captureFixedYellowDot) {
+          captureFixedYellowDot = getRandomCoordAround(baseCoord, 6, 18);
+        }
+        if (captureFixedYellowDot) {
+          showYellowDot(captureFixedYellowDot, Math.round(4 + Math.random() * 4), 0);
+        }
       }
     } else {
       syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
@@ -1253,6 +1258,7 @@
     if (state.perimeterLine) state.perimeterLine.setPath([]);
 
     lastWalkAutoPoint = null;
+    captureFixedYellowDot = null;
     if (!keepAddress) {
       isSearchedSession = false;
       searchedCenter = null;
@@ -1336,6 +1342,7 @@
         const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
         isSearchedSession = false;
         searchedCenter = null;
+        captureFixedYellowDot = null;
         clearCurrent(true, false);
         showYellowDot(loc, pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
         map.setCenter(loc);
@@ -1368,6 +1375,7 @@
         clearCurrent(true, true);
         isSearchedSession = true;
         searchedCenter = coords;
+        captureFixedYellowDot = null;
         currentJibun = nextAddr;
         document.getElementById('addressText').innerText = nextAddr;
         map.setCenter(coords);
