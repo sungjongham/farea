@@ -569,6 +569,13 @@
   const INSERT_MAX_PX = 8;            // 선분과 탭 지점 간 화면상 최대 거리(px)
   const INSERT_MAX_METERS = 12;       // 선분과 탭 지점 간 실제 최대 거리(m)
 
+  /* 오늘 정리 2: GPS 이상치 필터링 및 이동 평균 보정 상수 */
+  const GPS_PRIMARY_MAX_ACC = 12;     // 기본 허용 오차 반경 (m)
+  const GPS_FALLBACK_MAX_ACC = 22;    // 연속 미수신 시 음영 완화 허용 오차 반경 (m)
+  const GPS_FALLBACK_WAIT_MS = 8000;  // 기본 기준 미충족 시 완화 전환 대기 시간 (ms)
+  const GPS_MAX_SPEED_MPS = 6.5;      // 이상 속도 차단 상한 (m/s, 약 23.4 km/h)
+  const GPS_SMOOTH_WINDOW = 3;        // 이동 평균 스무딩 샘플 수
+
   let map, geocoder, myLocationOverlay = null, watchId = null;
   let mapInitialized = false;
   let isSkyview = true;
@@ -587,6 +594,11 @@
   let searchedCenter = null;
   let isCaptureOnlyYellowDot = false;
   const DRAG_THRESHOLD_PX = 6;
+
+  /* GPS 필터링 상태 */
+  let lastValidRawFix = null;        // { latLng, timestamp, accuracy }
+  let lastAcceptedAtMs = 0;
+  let recentSmoothPoints = [];
 
   const state = {
     points: [],
@@ -619,6 +631,54 @@
       Math.sin(dLng / 2) * Math.sin(dLng / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
+  }
+
+  /* 오늘 정리 2: 오차 반경 + 이상 속도 필터링 + 이동 평균 스무딩 */
+  function processGpsFix(rawLatLng, accuracyMeters, timestampMs = Date.now(), options = {}) {
+    if (!rawLatLng) return null;
+    const acc = (typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters) && accuracyMeters > 0)
+      ? accuracyMeters
+      : null;
+
+    const allowFallback = !options.strictPrimary &&
+      lastAcceptedAtMs > 0 &&
+      (timestampMs - lastAcceptedAtMs) >= GPS_FALLBACK_WAIT_MS;
+    const maxAcc = allowFallback ? GPS_FALLBACK_MAX_ACC : GPS_PRIMARY_MAX_ACC;
+
+    if (acc !== null && acc > maxAcc) {
+      return null;
+    }
+
+    if (lastValidRawFix && lastValidRawFix.latLng) {
+      const dtSec = Math.max(0.25, (timestampMs - lastValidRawFix.timestamp) / 1000);
+      const distM = distanceMetersBetween(lastValidRawFix.latLng, rawLatLng);
+      const speedMps = distM / dtSec;
+      const accAllowance = (acc || 10) + (lastValidRawFix.accuracy || 10);
+
+      if (distM > accAllowance + 12 && speedMps > GPS_MAX_SPEED_MPS) {
+        return null;
+      }
+    }
+
+    lastValidRawFix = {
+      latLng: rawLatLng,
+      timestamp: timestampMs,
+      accuracy: acc || 10
+    };
+    lastAcceptedAtMs = timestampMs;
+
+    if (!options.enableSmoothing) {
+      return rawLatLng;
+    }
+
+    recentSmoothPoints.push(rawLatLng);
+    if (recentSmoothPoints.length > GPS_SMOOTH_WINDOW) {
+      recentSmoothPoints.shift();
+    }
+
+    const avgLat = recentSmoothPoints.reduce((sum, p) => sum + p.getLat(), 0) / recentSmoothPoints.length;
+    const avgLng = recentSmoothPoints.reduce((sum, p) => sum + p.getLng(), 0) / recentSmoothPoints.length;
+    return new kakao.maps.LatLng(avgLat, avgLng);
   }
 
   function getRandomCoordAround(baseLatLng, minMeters = 6, maxMeters = 18) {
@@ -795,9 +855,16 @@
     syncYellowDotSideCard(null, isWalk ? 0 : 8000);
   }
 
+  /* 오늘 정리 1: 도보 ↔ 수동 자유 전환 시 기존 점·선 유지 및 검색 세션 도보 차단 */
   function setMeasureMode(nextMode) {
     if (nextMode !== 'manual' && nextMode !== 'walk') return;
     hideCaptureOnlyYellowDot();
+
+    if (nextMode === 'walk' && isSearchedSession) {
+      alert('검색 주소 세션에서는 도보 자동 측정을 사용할 수 없습니다.');
+      return;
+    }
+
     measureMode = nextMode;
     renderMeasureModeUI();
 
@@ -809,20 +876,29 @@
         return;
       }
 
-      isSearchedSession = false;
-      searchedCenter = null;
-      clearCurrent(true, false);
+      recentSmoothPoints = [];
+      lastWalkAutoPoint = state.points.length > 0
+        ? state.points[state.points.length - 1]
+        : null;
 
       navigator.geolocation.getCurrentPosition(
         pos => {
           if (measureMode !== 'walk') return;
-          const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-          showYellowDot(loc, pos.coords.accuracy, 0);
-          map.setCenter(loc);
+          const rawLoc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+          const filteredLoc = processGpsFix(rawLoc, pos.coords.accuracy, Date.now(), {
+            enableSmoothing: true,
+            strictPrimary: true
+          }) || rawLoc;
+
+          showYellowDot(filteredLoc, pos.coords.accuracy, 0);
+          map.setCenter(filteredLoc);
           map.setLevel(1);
-          updateAddressFromCoord(loc);
-          addPoint(loc, { bypassInsert: true });
-          lastWalkAutoPoint = loc;
+
+          if (state.points.length === 0) {
+            updateAddressFromCoord(filteredLoc);
+            addPoint(filteredLoc, { bypassInsert: true });
+          }
+          lastWalkAutoPoint = state.points[state.points.length - 1] || filteredLoc;
           startWatchMyLocation();
           saveStateToStorage();
         },
@@ -834,25 +910,27 @@
         { enableHighAccuracy: true, timeout: 8000 }
       );
     } else {
-      lastWalkAutoPoint = null;
+      recentSmoothPoints = [];
       syncYellowDotSideCard(null, 5000);
     }
   }
 
-  function handleWalkAutoTracking(loc) {
-    if (measureMode !== 'walk' || isCaptureMode || !loc) return;
+  function handleWalkAutoTracking(smoothedLoc) {
+    if (measureMode !== 'walk' || isCaptureMode || !smoothedLoc) return;
     const stepMeters = getWalkStepMeters();
 
     if (!lastWalkAutoPoint || state.points.length === 0) {
-      lastWalkAutoPoint = loc;
-      updateAddressFromCoord(loc);
-      addPoint(loc, { bypassInsert: true });
+      lastWalkAutoPoint = smoothedLoc;
+      if (state.points.length === 0) {
+        updateAddressFromCoord(smoothedLoc);
+      }
+      addPoint(smoothedLoc, { bypassInsert: true });
       return;
     }
 
-    if (distanceMetersBetween(lastWalkAutoPoint, loc) >= stepMeters) {
-      addPoint(loc, { bypassInsert: true });
-      lastWalkAutoPoint = loc;
+    if (distanceMetersBetween(lastWalkAutoPoint, smoothedLoc) >= stepMeters) {
+      addPoint(smoothedLoc, { bypassInsert: true });
+      lastWalkAutoPoint = smoothedLoc;
     }
   }
 
@@ -1120,7 +1198,7 @@
       document.getElementById('searchWrap').classList.remove('open');
       if (measureMode === 'walk') {
         measureMode = 'manual';
-        lastWalkAutoPoint = null;
+        recentSmoothPoints = [];
         renderMeasureModeUI();
       }
       if (isSearchedSession && map) {
@@ -1240,6 +1318,10 @@
     const ov = state.overlays.pop();
     if (ov) ov.setMap(null);
 
+    if (recentSmoothPoints.length > 0) {
+      recentSmoothPoints.pop();
+    }
+
     if (measureMode === 'walk') {
       lastWalkAutoPoint = state.points.length > 0
         ? state.points[state.points.length - 1]
@@ -1274,6 +1356,7 @@
     if (state.perimeterLine) state.perimeterLine.setPath([]);
 
     lastWalkAutoPoint = null;
+    recentSmoothPoints = [];
     if (!keepAddress) {
       isSearchedSession = false;
       searchedCenter = null;
@@ -1341,9 +1424,14 @@
     watchId = navigator.geolocation.watchPosition(
       pos => {
         if (isCaptureOnlyYellowDot) return;
-        const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-        showYellowDot(loc, pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
-        handleWalkAutoTracking(loc);
+        const rawLoc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+        const smoothedLoc = processGpsFix(rawLoc, pos.coords.accuracy, Date.now(), {
+          enableSmoothing: measureMode === 'walk'
+        });
+        if (!smoothedLoc) return;
+
+        showYellowDot(smoothedLoc, pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
+        handleWalkAutoTracking(smoothedLoc);
       },
       () => {},
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
@@ -1358,14 +1446,18 @@
     hideCaptureOnlyYellowDot();
     navigator.geolocation.getCurrentPosition(
       pos => {
-        const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+        const rawLoc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+        const filteredLoc = processGpsFix(rawLoc, pos.coords.accuracy, Date.now(), {
+          enableSmoothing: measureMode === 'walk'
+        }) || rawLoc;
+
         isSearchedSession = false;
         searchedCenter = null;
         clearCurrent(true, false);
-        showYellowDot(loc, pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
-        map.setCenter(loc);
+        showYellowDot(filteredLoc, pos.coords.accuracy, measureMode === 'walk' ? 0 : 8000);
+        map.setCenter(filteredLoc);
         map.setLevel(1);
-        updateAddressFromCoord(loc);
+        updateAddressFromCoord(filteredLoc);
         startWatchMyLocation();
         saveStateToStorage();
       },
