@@ -130,7 +130,7 @@
       color: #0284c7; font-size: 14px; font-weight: 900; margin-left: 4px;
     }
 
-    /* 기준 면적 입력 및 실시간 오차율 행 */
+    /* 기준면적 입력 및 실시간 오차율 행 */
     .ref-error-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       margin-top: 6px; padding-top: 6px;
@@ -151,17 +151,13 @@
       padding: 2px 5px;
     }
     .ref-input {
-      width: 66px; border: none; background: transparent;
+      width: 58px; border: none; background: transparent;
       font-size: 12px; font-weight: 900; color: #0f172a;
       text-align: right; outline: none;
       touch-action: manipulation;
     }
     .ref-unit {
       font-size: 10.5px; font-weight: 800; color: #475569;
-    }
-    .ref-converted {
-      font-size: 11px; font-weight: 800; color: #475569;
-      white-space: nowrap;
     }
     .ref-clear-btn {
       border: none; background: #e2e8f0; color: #334155;
@@ -354,11 +350,15 @@
     body.capture-mode .addr-row {
       margin-bottom: 4px;
     }
-    body.capture-mode .ref-clear-btn {
+    /* 캡처모드 조건부 노출: 기준면적이 있으면 깔끔하게 표시, 없으면 숨김 */
+    body.capture-mode.has-ref-area .ref-clear-btn {
       display: none;
     }
-    body.capture-mode .ref-input {
+    body.capture-mode.has-ref-area .ref-input {
       pointer-events: none;
+    }
+    body.capture-mode:not(.has-ref-area) .ref-error-row {
+      display: none !important;
     }
 
     /* 캡처모드에서 편집 메뉴로 돌아오는 되돌리기 아이콘 버튼 */
@@ -497,16 +497,16 @@
 
   <div class="ref-error-row" id="refErrorRow">
     <div class="ref-input-group">
-      <span class="ref-label">기준:</span>
+      <span class="ref-label">기준면적</span>
       <span class="ref-input-wrap">
-        <input type="number" inputmode="decimal" step="any" min="0" id="refM2Input" class="ref-input" placeholder="㎡" aria-label="기준 면적 제곱미터" />
+        <input type="number" inputmode="decimal" step="any" min="0" id="refM2Input" class="ref-input" placeholder="0" aria-label="기준면적 제곱미터" />
         <span class="ref-unit">㎡</span>
       </span>
       <span class="ref-input-wrap">
-        <input type="number" inputmode="decimal" step="any" min="0" id="refPyeongInput" class="ref-input" placeholder="평" aria-label="기준 면적 평" />
+        <input type="number" inputmode="decimal" step="any" min="0" id="refPyeongInput" class="ref-input" placeholder="0" aria-label="기준면적 평" />
         <span class="ref-unit">평</span>
       </span>
-      <button type="button" class="ref-clear-btn" id="btnClearRefArea" onclick="clearRefArea()" title="기준 면적 지우기" aria-label="기준 면적 지우기">×</button>
+      <button type="button" class="ref-clear-btn" id="btnClearRefArea" onclick="clearRefArea()" title="기준면적 지우기" aria-label="기준면적 지우기">×</button>
     </div>
     <span class="error-badge" id="errorRateBadge">오차 -</span>
   </div>
@@ -671,7 +671,7 @@
   let isSearchedSession = false;
   let searchedCenter = null;
   let isCaptureOnlyYellowDot = false;
-  let refAreaM2 = null;               // 기준 면적 (㎡)
+  let refAreaM2 = null;               // 기준면적 (㎡)
   let lastMeasuredM2 = 0;             // 최근 측정 면적 (㎡)
   const DRAG_THRESHOLD_PX = 6;
 
@@ -713,11 +713,16 @@
     return R * c;
   }
 
-  /* 기준 면적(㎡·평) 동기화 및 오차율 표시 */
+  /* 기준면적(㎡·평) 동기화 및 오차율 표시 */
   function formatCompactNumber(num) {
     if (!Number.isFinite(num)) return '0';
     const rounded = Math.round(num * 10) / 10;
     return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  }
+
+  function syncHasRefAreaClass() {
+    const hasRef = Boolean(refAreaM2 && refAreaM2 > 0);
+    document.body.classList.toggle('has-ref-area', hasRef);
   }
 
   function setReferenceAreaM2(m2Value, source = 'code') {
@@ -739,6 +744,7 @@
       if (source !== 'pyeong' && pyeongInput) pyeongInput.value = '';
     }
 
+    syncHasRefAreaClass();
     updateErrorRateDisplay(lastMeasuredM2);
   }
 
@@ -786,6 +792,7 @@
         if (!Number.isFinite(raw) || raw <= 0) {
           refAreaM2 = null;
           if (pyeongInput) pyeongInput.value = '';
+          syncHasRefAreaClass();
           updateErrorRateDisplay(lastMeasuredM2);
           saveStateToStorage();
           return;
@@ -801,6 +808,7 @@
         if (!Number.isFinite(raw) || raw <= 0) {
           refAreaM2 = null;
           if (m2Input) m2Input.value = '';
+          syncHasRefAreaClass();
           updateErrorRateDisplay(lastMeasuredM2);
           saveStateToStorage();
           return;
@@ -1377,6 +1385,7 @@
 
   function toggleCaptureMode() {
     isCaptureMode = !isCaptureMode;
+    syncHasRefAreaClass();
     document.body.classList.toggle('capture-mode', isCaptureMode);
     if (isCaptureMode) {
       document.getElementById('searchWrap').classList.remove('open');
