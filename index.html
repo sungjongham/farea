@@ -45,20 +45,20 @@
       transform: translateX(-50%);
     }
 
-    /* 상단 창: 깔끔한 화이트 디스플레이 */
+    /* 상단 창: 슬림 화이트 디스플레이 */
     .top-panel {
       position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; z-index: 10;
       background: #ffffff;
       border: 1.5px solid #1e293b;
-      border-radius: 15px;
-      padding: 8px 10px;
+      border-radius: 14px;
+      padding: 6px 10px;
       box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
     }
     .addr-row {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       background: #f1f5f9;
       border: 1px solid #cbd5e1;
-      padding: 6px 10px; border-radius: 10px; margin-bottom: 6px;
+      padding: 5px 9px; border-radius: 9px; margin-bottom: 4px;
     }
     .addr-text {
       font-size: 13px; font-weight: 800; color: #0f172a;
@@ -114,7 +114,7 @@
 
     .area-display {
       display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
-      padding: 2px 3px 1px;
+      padding: 1px 3px 0;
     }
     .area-title {
       font-size: 15px; font-weight: 900; color: #0f172a; flex-shrink: 0;
@@ -130,10 +130,10 @@
       color: #0284c7; font-size: 14px; font-weight: 900; margin-left: 4px;
     }
 
-    /* 기준면적 입력 및 실시간 오차율 행 */
+    /* 기준면적 입력 및 실시간 오차율 행 (상단 면적줄과 밀착) */
     .ref-error-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      margin-top: 6px; padding-top: 6px;
+      margin-top: 3px; padding-top: 4px;
       border-top: 1px dashed #cbd5e1;
       font-size: 11.5px; font-weight: 800; color: #334155;
       touch-action: pan-y;
@@ -180,9 +180,9 @@
       background: #fee2e2; color: #b91c1c; border-color: #f87171;
     }
 
-    /* 우측 패널: 모든 버튼 40×40px 라인 정렬 및 밝은 화이트 박스 통일 */
+    /* 우측 패널: 슬림해진 상단 창 높이에 맞춘 위치 */
     .right-panel {
-      position: absolute; top: calc(182px + env(safe-area-inset-top)); right: 8px; z-index: 12;
+      position: absolute; top: calc(166px + env(safe-area-inset-top)); right: 8px; z-index: 12;
       display: flex; flex-direction: column; align-items: center; gap: 8px;
     }
     .layer-controls {
@@ -583,7 +583,7 @@
 </div>
 
 <div class="bottom-wrap">
-  <div class="copyright-stamp" aria-hidden="true">© Joe Ham · XXVI</div>
+  <div class="copyright-stamp" aria-hidden="true">© 2026 Joe Ham · XXVI</div>
   <div class="bottom-bar">
     <!-- 내 위치: GPS 조준점 -->
     <button class="action-btn btn-gps" onclick="moveToMyLocation()" title="내 위치" aria-label="내 위치">
@@ -647,7 +647,7 @@
   const INSERT_MAX_PX = 8;            // 선분과 탭 지점 간 화면상 최대 거리(px)
   const INSERT_MAX_METERS = 12;       // 선분과 탭 지점 간 실제 최대 거리(m)
 
-  /* 오늘 정리 2: GPS 이상치 필터링 및 이동 평균 보정 상수 */
+  /* GPS 이상치 필터링 및 이동 평균 보정 상수 */
   const GPS_PRIMARY_MAX_ACC = 12;     // 기본 허용 오차 반경 (m)
   const GPS_FALLBACK_MAX_ACC = 22;    // 연속 미수신 시 음영 완화 허용 오차 반경 (m)
   const GPS_FALLBACK_WAIT_MS = 8000;  // 기본 기준 미충족 시 완화 전환 대기 시간 (ms)
@@ -819,7 +819,7 @@
     }
   }
 
-  /* 오늘 정리 2: 오차 반경 + 이상 속도 필터링 + 이동 평균 스무딩 */
+  /* 오차 반경 + 이상 속도 필터링 + 이동 평균 스무딩 */
   function processGpsFix(rawLatLng, accuracyMeters, timestampMs = Date.now(), options = {}) {
     if (!rawLatLng) return null;
     const acc = (typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters) && accuracyMeters > 0)
@@ -1041,7 +1041,7 @@
     syncYellowDotSideCard(null, isWalk ? 0 : 8000);
   }
 
-  /* 오늘 정리 1: 도보 ↔ 수동 자유 전환 시 기존 점·선 유지 및 검색 세션 도보 차단 */
+  /* 도보 ↔ 수동 자유 전환 시 기존 점·선 유지 및 검색 세션 도보 차단 */
   function setMeasureMode(nextMode) {
     if (nextMode !== 'manual' && nextMode !== 'walk') return;
     hideCaptureOnlyYellowDot();
