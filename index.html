@@ -338,27 +338,18 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
     }
 
-    /* 캡처모드: 모든 편집/제어 메뉴, 중앙 십자선 및 카피라이트 숨김 */
+    /* 캡처모드: 모든 편집/제어 메뉴, 중앙 십자선, 카피라이트 및 기준면적·오차율 줄 숨김 */
     body.capture-mode .addr-actions,
     body.capture-mode .search-wrap,
     body.capture-mode .right-panel,
     body.capture-mode .bottom-wrap,
     body.capture-mode .center-crosshair,
-    body.capture-mode .copyright-stamp {
+    body.capture-mode .copyright-stamp,
+    body.capture-mode .ref-error-row {
       display: none !important;
     }
     body.capture-mode .addr-row {
       margin-bottom: 4px;
-    }
-    /* 캡처모드 조건부 노출: 기준면적이 있으면 깔끔하게 표시, 없으면 숨김 */
-    body.capture-mode.has-ref-area .ref-clear-btn {
-      display: none;
-    }
-    body.capture-mode.has-ref-area .ref-input {
-      pointer-events: none;
-    }
-    body.capture-mode:not(.has-ref-area) .ref-error-row {
-      display: none !important;
     }
 
     /* 캡처모드에서 편집 메뉴로 돌아오는 되돌리기 아이콘 버튼 */
@@ -720,11 +711,6 @@
     return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
   }
 
-  function syncHasRefAreaClass() {
-    const hasRef = Boolean(refAreaM2 && refAreaM2 > 0);
-    document.body.classList.toggle('has-ref-area', hasRef);
-  }
-
   function setReferenceAreaM2(m2Value, source = 'code') {
     const m2Input = document.getElementById('refM2Input');
     const pyeongInput = document.getElementById('refPyeongInput');
@@ -744,7 +730,6 @@
       if (source !== 'pyeong' && pyeongInput) pyeongInput.value = '';
     }
 
-    syncHasRefAreaClass();
     updateErrorRateDisplay(lastMeasuredM2);
   }
 
@@ -792,7 +777,6 @@
         if (!Number.isFinite(raw) || raw <= 0) {
           refAreaM2 = null;
           if (pyeongInput) pyeongInput.value = '';
-          syncHasRefAreaClass();
           updateErrorRateDisplay(lastMeasuredM2);
           saveStateToStorage();
           return;
@@ -808,7 +792,6 @@
         if (!Number.isFinite(raw) || raw <= 0) {
           refAreaM2 = null;
           if (m2Input) m2Input.value = '';
-          syncHasRefAreaClass();
           updateErrorRateDisplay(lastMeasuredM2);
           saveStateToStorage();
           return;
@@ -1385,7 +1368,6 @@
 
   function toggleCaptureMode() {
     isCaptureMode = !isCaptureMode;
-    syncHasRefAreaClass();
     document.body.classList.toggle('capture-mode', isCaptureMode);
     if (isCaptureMode) {
       document.getElementById('searchWrap').classList.remove('open');
