@@ -130,9 +130,63 @@
       color: #0284c7; font-size: 14px; font-weight: 900; margin-left: 4px;
     }
 
+    /* 기준 면적 입력 및 실시간 오차율 행 */
+    .ref-error-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      margin-top: 6px; padding-top: 6px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 11.5px; font-weight: 800; color: #334155;
+      touch-action: pan-y;
+    }
+    .ref-input-group {
+      display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap;
+      min-width: 0;
+    }
+    .ref-label {
+      color: #0f172a; font-weight: 900; flex-shrink: 0;
+    }
+    .ref-input-wrap {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: #f8fafc; border: 1px solid #94a3b8; border-radius: 7px;
+      padding: 2px 5px;
+    }
+    .ref-input {
+      width: 66px; border: none; background: transparent;
+      font-size: 12px; font-weight: 900; color: #0f172a;
+      text-align: right; outline: none;
+      touch-action: manipulation;
+    }
+    .ref-unit {
+      font-size: 10.5px; font-weight: 800; color: #475569;
+    }
+    .ref-converted {
+      font-size: 11px; font-weight: 800; color: #475569;
+      white-space: nowrap;
+    }
+    .ref-clear-btn {
+      border: none; background: #e2e8f0; color: #334155;
+      width: 17px; height: 17px; border-radius: 50%;
+      font-size: 12px; font-weight: 900; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0; cursor: pointer;
+    }
+    .ref-clear-btn:active { background: #cbd5e1; }
+    .error-badge {
+      padding: 2px 7px; border-radius: 8px;
+      font-size: 11.5px; font-weight: 900; white-space: nowrap;
+      background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;
+      flex-shrink: 0;
+    }
+    .error-badge.ok {
+      background: #dcfce7; color: #15803d; border-color: #4ade80;
+    }
+    .error-badge.over {
+      background: #fee2e2; color: #b91c1c; border-color: #f87171;
+    }
+
     /* 우측 패널: 모든 버튼 40×40px 라인 정렬 및 밝은 화이트 박스 통일 */
     .right-panel {
-      position: absolute; top: calc(152px + env(safe-area-inset-top)); right: 8px; z-index: 12;
+      position: absolute; top: calc(182px + env(safe-area-inset-top)); right: 8px; z-index: 12;
       display: flex; flex-direction: column; align-items: center; gap: 8px;
     }
     .layer-controls {
@@ -300,6 +354,12 @@
     body.capture-mode .addr-row {
       margin-bottom: 4px;
     }
+    body.capture-mode .ref-clear-btn {
+      display: none;
+    }
+    body.capture-mode .ref-input {
+      pointer-events: none;
+    }
 
     /* 캡처모드에서 편집 메뉴로 돌아오는 되돌리기 아이콘 버튼 */
     .exit-capture-btn {
@@ -434,6 +494,22 @@
       <span class="perimeter-inline" id="perimeterWrap" style="display:none;">· 둘레 <span id="perimeterM">0.0</span>m</span>
     </span>
   </div>
+
+  <div class="ref-error-row" id="refErrorRow">
+    <div class="ref-input-group">
+      <span class="ref-label">기준:</span>
+      <span class="ref-input-wrap">
+        <input type="number" inputmode="decimal" step="any" min="0" id="refM2Input" class="ref-input" placeholder="㎡" aria-label="기준 면적 제곱미터" />
+        <span class="ref-unit">㎡</span>
+      </span>
+      <span class="ref-input-wrap">
+        <input type="number" inputmode="decimal" step="any" min="0" id="refPyeongInput" class="ref-input" placeholder="평" aria-label="기준 면적 평" />
+        <span class="ref-unit">평</span>
+      </span>
+      <button type="button" class="ref-clear-btn" id="btnClearRefArea" onclick="clearRefArea()" title="기준 면적 지우기" aria-label="기준 면적 지우기">×</button>
+    </div>
+    <span class="error-badge" id="errorRateBadge">오차 -</span>
+  </div>
 </div>
 
 <div class="right-panel">
@@ -565,6 +641,8 @@
   const STORAGE_KEY = 'farea_saved_state_v1';
   const HISTORY_KEY = 'farea_search_history_v1';
   const MAX_HISTORY = 10;
+  const PYEONG_PER_M2 = 3.305785;
+  const ERROR_TOLERANCE_PCT = 10;     // 실무 허용 오차율 기준 (±10%)
   const INSERT_MAX_LEVEL = 1;         // 중간 점 끼워 넣기 허용 최대 줌 레벨 (L1)
   const INSERT_MAX_PX = 8;            // 선분과 탭 지점 간 화면상 최대 거리(px)
   const INSERT_MAX_METERS = 12;       // 선분과 탭 지점 간 실제 최대 거리(m)
@@ -593,6 +671,8 @@
   let isSearchedSession = false;
   let searchedCenter = null;
   let isCaptureOnlyYellowDot = false;
+  let refAreaM2 = null;               // 기준 면적 (㎡)
+  let lastMeasuredM2 = 0;             // 최근 측정 면적 (㎡)
   const DRAG_THRESHOLD_PX = 6;
 
   /* GPS 필터링 상태 */
@@ -631,6 +711,104 @@
       Math.sin(dLng / 2) * Math.sin(dLng / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
+  }
+
+  /* 기준 면적(㎡·평) 동기화 및 오차율 표시 */
+  function formatCompactNumber(num) {
+    if (!Number.isFinite(num)) return '0';
+    const rounded = Math.round(num * 10) / 10;
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  }
+
+  function setReferenceAreaM2(m2Value, source = 'code') {
+    const m2Input = document.getElementById('refM2Input');
+    const pyeongInput = document.getElementById('refPyeongInput');
+
+    if (typeof m2Value === 'number' && Number.isFinite(m2Value) && m2Value > 0) {
+      refAreaM2 = m2Value;
+      const pyeongValue = m2Value / PYEONG_PER_M2;
+      if (source !== 'm2' && m2Input) {
+        m2Input.value = formatCompactNumber(m2Value);
+      }
+      if (source !== 'pyeong' && pyeongInput) {
+        pyeongInput.value = formatCompactNumber(pyeongValue);
+      }
+    } else {
+      refAreaM2 = null;
+      if (source !== 'm2' && m2Input) m2Input.value = '';
+      if (source !== 'pyeong' && pyeongInput) pyeongInput.value = '';
+    }
+
+    updateErrorRateDisplay(lastMeasuredM2);
+  }
+
+  function clearRefArea() {
+    setReferenceAreaM2(null, 'clear');
+    saveStateToStorage();
+  }
+
+  function updateErrorRateDisplay(measuredM2) {
+    lastMeasuredM2 = typeof measuredM2 === 'number' && Number.isFinite(measuredM2) ? measuredM2 : 0;
+    const badge = document.getElementById('errorRateBadge');
+    if (!badge) return;
+
+    badge.classList.remove('ok', 'over');
+
+    if (!refAreaM2 || refAreaM2 <= 0) {
+      badge.textContent = '오차 -';
+      return;
+    }
+
+    if (state.points.length < 3 || lastMeasuredM2 <= 0) {
+      badge.textContent = '오차 대기';
+      return;
+    }
+
+    const diffPct = ((lastMeasuredM2 - refAreaM2) / refAreaM2) * 100;
+    const sign = diffPct > 0 ? '+' : '';
+    const formattedPct = `${sign}${diffPct.toFixed(1)}%`;
+    badge.textContent = `오차 ${formattedPct}`;
+
+    if (Math.abs(diffPct) <= ERROR_TOLERANCE_PCT) {
+      badge.classList.add('ok');
+    } else {
+      badge.classList.add('over');
+    }
+  }
+
+  function initRefAreaInputs() {
+    const m2Input = document.getElementById('refM2Input');
+    const pyeongInput = document.getElementById('refPyeongInput');
+
+    if (m2Input) {
+      m2Input.addEventListener('input', function () {
+        const raw = parseFloat(m2Input.value);
+        if (!Number.isFinite(raw) || raw <= 0) {
+          refAreaM2 = null;
+          if (pyeongInput) pyeongInput.value = '';
+          updateErrorRateDisplay(lastMeasuredM2);
+          saveStateToStorage();
+          return;
+        }
+        setReferenceAreaM2(raw, 'm2');
+        saveStateToStorage();
+      });
+    }
+
+    if (pyeongInput) {
+      pyeongInput.addEventListener('input', function () {
+        const raw = parseFloat(pyeongInput.value);
+        if (!Number.isFinite(raw) || raw <= 0) {
+          refAreaM2 = null;
+          if (m2Input) m2Input.value = '';
+          updateErrorRateDisplay(lastMeasuredM2);
+          saveStateToStorage();
+          return;
+        }
+        setReferenceAreaM2(raw * PYEONG_PER_M2, 'pyeong');
+        saveStateToStorage();
+      });
+    }
   }
 
   /* 오늘 정리 2: 오차 반경 + 이상 속도 필터링 + 이동 평균 스무딩 */
@@ -944,6 +1122,7 @@
   }
 
   window.addEventListener('DOMContentLoaded', function () {
+    initRefAreaInputs();
     loadSearchHistory();
     renderSearchHistory();
     renderMeasureModeUI();
@@ -1037,6 +1216,7 @@
       const payload = {
         points: state.points.map(p => ({ lat: p.getLat(), lng: p.getLng() })),
         address: currentJibun || '',
+        refAreaM2: refAreaM2,
         center: center ? { lat: center.getLat(), lng: center.getLng() } : null,
         level: map.getLevel()
       };
@@ -1050,6 +1230,10 @@
       if (!raw) return;
       const saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return;
+
+      if (typeof saved.refAreaM2 === 'number' && Number.isFinite(saved.refAreaM2) && saved.refAreaM2 > 0) {
+        setReferenceAreaM2(saved.refAreaM2, 'restore');
+      }
 
       if (saved.center && isValidCoord(saved.center.lat, saved.center.lng)) {
         map.setCenter(new kakao.maps.LatLng(saved.center.lat, saved.center.lng));
@@ -1289,10 +1473,12 @@
     state.polygon.setPath(state.points);
 
     const tM2 = state.points.length >= 3 ? state.polygon.getArea() : 0;
-    const tPyeong = tM2 / 3.305785;
+    const tPyeong = tM2 / PYEONG_PER_M2;
 
     document.getElementById('totalM2').innerText = `${tM2.toFixed(1)} ㎡`;
     document.getElementById('totalPyeong').innerText = tPyeong.toFixed(1);
+
+    updateErrorRateDisplay(tM2);
 
     const perimeterWrap = document.getElementById('perimeterWrap');
     const perimeterM = document.getElementById('perimeterM');
