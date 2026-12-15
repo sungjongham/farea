@@ -667,7 +667,7 @@
     syncVertexOverlays();
   }
 
-  function releaseMapDragLock(delayMs = 50) {
+  function releaseMapDragLock(delayMs = 40) {
     if (dragResetTimer) {
       clearTimeout(dragResetTimer);
       dragResetTimer = null;
@@ -1318,7 +1318,10 @@
     kakao.maps.event.addListener(map, 'idle', function () {
       syncOverlaysAndPolygon();
       if (myLocationOverlay && myLocationOverlay.getMap()) {
-        myLocationOverlay.setPosition(myLocationOverlay.getPosition());
+        const pos = myLocationOverlay.getPosition();
+        if (pos && isValidCoord(pos.getLat(), pos.getLng())) {
+          myLocationOverlay.setPosition(pos);
+        }
       }
     });
 
