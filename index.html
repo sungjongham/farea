@@ -633,6 +633,7 @@
   let isCaptureMode = false;
   let isDraggingMap = false;
   let dragResetTimer = null;
+  let saveStorageTimer = null;
   let currentJibun = '';
   let draggingIndex = null;
   let pendingDrag = null;
@@ -675,6 +676,16 @@
     dragResetTimer = setTimeout(() => {
       isDraggingMap = false;
       dragResetTimer = null;
+    }, delayMs);
+  }
+
+  function scheduleSaveState(delayMs = 250) {
+    if (saveStorageTimer) {
+      clearTimeout(saveStorageTimer);
+    }
+    saveStorageTimer = setTimeout(() => {
+      saveStorageTimer = null;
+      saveStateToStorage();
     }, delayMs);
   }
 
@@ -734,7 +745,7 @@
 
   function clearRefArea() {
     setReferenceAreaM2(null, 'clear');
-    saveStateToStorage();
+    scheduleSaveState(100);
   }
 
   function updateErrorRateDisplay(measuredM2) {
@@ -777,11 +788,11 @@
           refAreaM2 = null;
           if (pyeongInput) pyeongInput.value = '';
           updateErrorRateDisplay(lastMeasuredM2);
-          saveStateToStorage();
+          scheduleSaveState(250);
           return;
         }
         setReferenceAreaM2(raw, 'm2');
-        saveStateToStorage();
+        scheduleSaveState(250);
       });
     }
 
@@ -792,11 +803,11 @@
           refAreaM2 = null;
           if (m2Input) m2Input.value = '';
           updateErrorRateDisplay(lastMeasuredM2);
-          saveStateToStorage();
+          scheduleSaveState(250);
           return;
         }
         setReferenceAreaM2(raw * PYEONG_PER_M2, 'pyeong');
-        saveStateToStorage();
+        scheduleSaveState(250);
       });
     }
   }
@@ -1063,7 +1074,7 @@
           }
           lastWalkAutoPoint = state.points[state.points.length - 1] || filteredLoc;
           startWatchMyLocation();
-          saveStateToStorage();
+          scheduleSaveState(100);
         },
         () => {
           alert('도보 자동 측정을 위해 위치 권한을 허용해 주세요.');
@@ -1289,8 +1300,10 @@
     });
 
     kakao.maps.event.addListener(map, 'dragend', function () {
-      saveStateToStorage();
-      syncOverlaysAndPolygon();
+      scheduleSaveState(250);
+      if (state.points.length > 0) {
+        syncVertexOverlays();
+      }
       releaseMapDragLock(40);
     });
 
@@ -1311,12 +1324,16 @@
     kakao.maps.event.addListener(map, 'zoom_changed', function () {
       hideCaptureOnlyYellowDot();
       updateZoomBadge();
-      syncOverlaysAndPolygon();
-      saveStateToStorage();
+      if (state.points.length > 0) {
+        syncVertexOverlays();
+      }
+      scheduleSaveState(250);
     });
 
     kakao.maps.event.addListener(map, 'idle', function () {
-      syncOverlaysAndPolygon();
+      if (state.points.length > 0) {
+        syncOverlaysAndPolygon();
+      }
       if (myLocationOverlay && myLocationOverlay.getMap()) {
         const pos = myLocationOverlay.getPosition();
         if (pos && isValidCoord(pos.getLat(), pos.getLng())) {
@@ -1372,11 +1389,10 @@
     const movedIdx = draggingIndex;
     draggingIndex = null;
     if (map) map.setDraggable(true);
-    syncOverlaysAndPolygon();
     if (movedIdx === 0 && state.points[0]) {
       updateAddressFromCoord(state.points[0]);
     } else {
-      saveStateToStorage();
+      scheduleSaveState(200);
     }
   }
 
@@ -1405,7 +1421,9 @@
     if (map) {
       setTimeout(() => {
         map.relayout();
-        syncOverlaysAndPolygon();
+        if (state.points.length > 0) {
+          syncOverlaysAndPolygon();
+        }
       }, 60);
     }
   }
@@ -1454,10 +1472,15 @@
       state.overlays.push(overlay);
     }
 
-    if (!options.skipAddressLookup) {
-      updateAddressFromCoord(latLng, options.skipSave);
-    } else if (!options.skipSave) {
-      saveStateToStorage();
+    const shouldLookupAddr =
+      !options.skipAddressLookup && (state.points.length === 1 || !currentJibun);
+
+    if (shouldLookupAddr) {
+      updateAddressFromCoord(latLng, true);
+    }
+
+    if (!options.skipSave) {
+      scheduleSaveState(250);
     }
 
     updateCalculations();
@@ -1471,7 +1494,7 @@
         const road = result[0].road_address ? result[0].road_address.address_name : '';
         currentJibun = jibun || road;
         document.getElementById('addressText').innerText = jibun || road;
-        if (!skipSave) saveStateToStorage();
+        if (!skipSave) scheduleSaveState(150);
       }
     });
   }
@@ -1525,15 +1548,19 @@
     if (state.points.length === 0) {
       currentJibun = '';
       document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
-    } else {
-      updateAddressFromCoord(state.points[state.points.length - 1]);
+    } else if (!currentJibun) {
+      updateAddressFromCoord(state.points[state.points.length - 1], true);
     }
     updateCalculations();
-    saveStateToStorage();
+    scheduleSaveState(150);
   }
 
   function clearCurrent(keepAddress = false, resetMode = false) {
     hideCaptureOnlyYellowDot();
+    if (saveStorageTimer) {
+      clearTimeout(saveStorageTimer);
+      saveStorageTimer = null;
+    }
     draggingIndex = null;
     pendingDrag = null;
     if (map) map.setDraggable(true);
