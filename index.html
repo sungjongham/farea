@@ -15,10 +15,13 @@
     body, html {
       width: 100%; height: 100%; height: 100dvh;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pretendard", "Malgun Gothic", sans-serif;
-      overflow: hidden; overscroll-behavior: none; touch-action: none;
+      overflow: hidden; overscroll-behavior: none;
       background: #14181c;
     }
-    #map { width: 100%; height: 100%; height: 100dvh; }
+    #map {
+      width: 100%; height: 100%; height: 100dvh;
+      touch-action: none;
+    }
 
     /* 화면 중앙 고정 십자선 */
     .center-crosshair {
@@ -130,7 +133,7 @@
       color: #0284c7; font-size: 14px; font-weight: 900; margin-left: 4px;
     }
 
-    /* 기준면적 입력 및 실시간 오차율 행 (상단 면적줄과 밀착) */
+    /* 기준면적 입력 및 실시간 오차율 행 */
     .ref-error-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       margin-top: 3px; padding-top: 4px;
@@ -180,7 +183,7 @@
       background: #fee2e2; color: #b91c1c; border-color: #f87171;
     }
 
-    /* 우측 패널: 슬림해진 상단 창 높이에 맞춘 위치 */
+    /* 우측 패널 */
     .right-panel {
       position: absolute; top: calc(166px + env(safe-area-inset-top)); right: 8px; z-index: 12;
       display: flex; flex-direction: column; align-items: center; gap: 8px;
@@ -251,7 +254,6 @@
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
     }
 
-    /* 확대/축소 밑: 수동 핀포인트 / 도보 자동 측정 모드 */
     .side-mode-controls {
       display: flex; flex-direction: column; align-items: center; gap: 6px;
     }
@@ -277,13 +279,11 @@
       box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45), 0 4px 12px rgba(0, 0, 0, 0.35);
     }
 
-    /* 하단 영역: 선명한 스모크 글래스 + 고대비 포인트 4개 버튼 */
+    /* 하단 영역 */
     .bottom-wrap {
       position: absolute; bottom: calc(10px + env(safe-area-inset-bottom)); left: 8px; right: 8px; z-index: 10;
       display: flex; flex-direction: column; align-items: center; gap: 6px;
     }
-
-    /* [03] 카피라이트: 도면 스탬프 캡슐형 · 하단 메뉴 위 중앙 · 은은한 톤 · 캡처모드 숨김 */
     .copyright-stamp {
       display: inline-flex; align-items: center; justify-content: center;
       padding: 2px 8px;
@@ -295,7 +295,6 @@
       pointer-events: none; user-select: none;
       backdrop-filter: blur(4px);
     }
-
     .bottom-bar {
       width: 100%;
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px;
@@ -338,7 +337,6 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
     }
 
-    /* 캡처모드: 모든 편집/제어 메뉴, 중앙 십자선, 카피라이트 및 기준면적·오차율 줄 숨김 */
     body.capture-mode .addr-actions,
     body.capture-mode .search-wrap,
     body.capture-mode .right-panel,
@@ -352,7 +350,6 @@
       margin-bottom: 4px;
     }
 
-    /* 캡처모드에서 편집 메뉴로 돌아오는 되돌리기 아이콘 버튼 */
     .exit-capture-btn {
       display: none;
       position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); right: 12px; z-index: 25;
@@ -374,7 +371,6 @@
       display: flex;
     }
 
-    /* [02] 외곽 꼭짓점 마커 슬림화: 28×28px 터치 영역 유지 + 4.5px 슬림 포인트로 조준 오차 최소화 */
     .pt-dot-hit {
       width: 28px; height: 28px;
       display: flex; align-items: center; justify-content: center;
@@ -389,7 +385,6 @@
       pointer-events: none;
     }
 
-    /* [01] 내 위치 포인트: 소형화 + 고대비/진한 테두리 시인성 + 캡처모드 유지 */
     .yellow-dot-wrap {
       position: relative; width: 18px; height: 18px;
       display: flex; align-items: center; justify-content: center;
@@ -409,7 +404,6 @@
         0 1px 4px rgba(0, 0, 0, 0.8);
     }
 
-    /* 노란 내 위치 점 오른쪽 GPS 오차(±m) 1줄 캡슐 태그 */
     .gps-side-card {
       position: absolute;
       left: 22px;
@@ -505,26 +499,21 @@
 
 <div class="right-panel">
   <div class="layer-controls">
-    <!-- 위성사진 아이콘: 선명한 컬러 채움 + 반대 방향 눕힌 심플 인공위성 -->
     <button type="button" class="layer-icon-btn active" id="btnSky" onclick="toggleSkyview()" title="위성지도" aria-label="위성지도">
       <svg viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <g transform="rotate(32 12 11.2)">
-          <!-- 좌우 태양광 패널 -->
           <rect x="2.0" y="9.0" width="6.5" height="4.4" rx="0.8" fill="#38bdf8" />
           <line x1="4.2" y1="9.0" x2="4.2" y2="13.4" stroke="#0c4a6e" stroke-width="1.4" />
           <line x1="6.3" y1="9.0" x2="6.3" y2="13.4" stroke="#0c4a6e" stroke-width="1.4" />
           <rect x="15.5" y="9.0" width="6.5" height="4.4" rx="0.8" fill="#38bdf8" />
           <line x1="17.7" y1="9.0" x2="17.7" y2="13.4" stroke="#0c4a6e" stroke-width="1.4" />
           <line x1="19.8" y1="9.0" x2="19.8" y2="13.4" stroke="#0c4a6e" stroke-width="1.4" />
-          <!-- 연결축 및 중앙 본체 -->
           <line x1="8.5" y1="11.2" x2="10.0" y2="11.2" stroke="#0f172a" stroke-width="2.2" />
           <line x1="14.0" y1="11.2" x2="15.5" y2="11.2" stroke="#0f172a" stroke-width="2.2" />
           <rect x="10.0" y="8.2" width="4.0" height="6.0" rx="1" fill="#1d4ed8" />
-          <!-- 상단 접시 안테나 -->
           <line x1="12" y1="8.2" x2="12" y2="6.4" stroke="#0f172a" stroke-width="2" />
           <path d="M9.5 4.2a2.5 2.5 0 0 0 5.0 0Z" fill="#2563eb" />
           <line x1="12" y1="4.2" x2="12" y2="2.0" stroke="#0f172a" stroke-width="2" />
-          <!-- 하단 관측 신호선 -->
           <line x1="12" y1="16.2" x2="12" y2="19.8" stroke="#0284c7" stroke-width="2.4" />
           <line x1="9.2" y1="15.7" x2="7.5" y2="18.7" stroke="#0284c7" stroke-width="2.3" />
           <line x1="14.8" y1="15.7" x2="16.5" y2="18.7" stroke="#0284c7" stroke-width="2.3" />
@@ -532,7 +521,6 @@
       </svg>
     </button>
 
-    <!-- 지적도 아이콘: 불규칙한 다각형 노란 필지 경계선 -->
     <button type="button" class="layer-btn" id="btnCadastral" onclick="toggleCadastral()" title="지적도" aria-label="지적도">
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect x="2.5" y="2.5" width="19" height="19" rx="3.5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" />
@@ -554,7 +542,6 @@
     <button class="zoom-btn" onclick="zoomOut()" title="축소">−</button>
   </div>
 
-  <!-- 확대/축소 밑: 수동 핀포인트 / 도보 자동 측정 모드 -->
   <div class="side-mode-controls" role="group" aria-label="측정 모드">
     <button type="button" class="side-mode-btn active-manual" id="btnModeManual" onclick="setMeasureMode('manual')" title="수동 찍기" aria-label="수동 찍기">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -576,7 +563,6 @@
 <div class="bottom-wrap">
   <div class="copyright-stamp" aria-hidden="true">© 2026 Joe Ham · XXVI</div>
   <div class="bottom-bar">
-    <!-- 내 위치: GPS 조준점 -->
     <button class="action-btn btn-gps" onclick="moveToMyLocation()" title="내 위치" aria-label="내 위치">
       <svg viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="6"></circle>
@@ -588,7 +574,6 @@
       </svg>
     </button>
 
-    <!-- 이전점 취소: 되돌리기 화살표 -->
     <button class="action-btn btn-undo" onclick="undoPoint()" title="이전점 취소" aria-label="이전점 취소">
       <svg viewBox="0 0 24 24">
         <polyline points="9 14 4 9 9 4"></polyline>
@@ -596,7 +581,6 @@
       </svg>
     </button>
 
-    <!-- 현재 초기화: 휴지통 -->
     <button class="action-btn btn-clear" onclick="clearCurrent()" title="현재 초기화" aria-label="현재 초기화">
       <svg viewBox="0 0 24 24">
         <polyline points="3 6 5 6 21 6"></polyline>
@@ -607,7 +591,6 @@
       </svg>
     </button>
 
-    <!-- 캡처모드: 화면 캡처 프레임 -->
     <button class="action-btn btn-capture" onclick="toggleCaptureMode()" title="캡처모드" aria-label="캡처모드">
       <svg viewBox="0 0 24 24">
         <path d="M3 8V5a2 2 0 0 1 2-2h3"></path>
@@ -620,7 +603,6 @@
   </div>
 </div>
 
-<!-- 편집 복귀: 되돌리기 화살표 아이콘 -->
 <button class="exit-capture-btn" onclick="toggleCaptureMode()" title="편집 복귀" aria-label="편집 복귀">
   <svg viewBox="0 0 24 24">
     <polyline points="9 14 4 9 9 4"></polyline>
@@ -633,17 +615,16 @@
   const HISTORY_KEY = 'farea_search_history_v1';
   const MAX_HISTORY = 10;
   const PYEONG_PER_M2 = 3.305785;
-  const ERROR_TOLERANCE_PCT = 10;     // 실무 허용 오차율 기준 (±10%)
-  const INSERT_MAX_LEVEL = 1;         // 중간 점 끼워 넣기 허용 최대 줌 레벨 (L1)
-  const INSERT_MAX_PX = 8;            // 선분과 탭 지점 간 화면상 최대 거리(px)
-  const INSERT_MAX_METERS = 12;       // 선분과 탭 지점 간 실제 최대 거리(m)
+  const ERROR_TOLERANCE_PCT = 10;
+  const INSERT_MAX_LEVEL = 1;
+  const INSERT_MAX_PX = 8;
+  const INSERT_MAX_METERS = 12;
 
-  /* GPS 이상치 필터링 및 이동 평균 보정 상수 */
-  const GPS_PRIMARY_MAX_ACC = 12;     // 기본 허용 오차 반경 (m)
-  const GPS_FALLBACK_MAX_ACC = 22;    // 연속 미수신 시 음영 완화 허용 오차 반경 (m)
-  const GPS_FALLBACK_WAIT_MS = 8000;  // 기본 기준 미충족 시 완화 전환 대기 시간 (ms)
-  const GPS_MAX_SPEED_MPS = 6.5;      // 이상 속도 차단 상한 (m/s, 약 23.4 km/h)
-  const GPS_SMOOTH_WINDOW = 3;        // 이동 평균 스무딩 샘플 수
+  const GPS_PRIMARY_MAX_ACC = 12;
+  const GPS_FALLBACK_MAX_ACC = 22;
+  const GPS_FALLBACK_WAIT_MS = 8000;
+  const GPS_MAX_SPEED_MPS = 6.5;
+  const GPS_SMOOTH_WINDOW = 3;
 
   let map, geocoder, myLocationOverlay = null, watchId = null;
   let mapInitialized = false;
@@ -651,23 +632,23 @@
   let isCadastral = false;
   let isCaptureMode = false;
   let isDraggingMap = false;
+  let dragResetTimer = null;
   let currentJibun = '';
   let draggingIndex = null;
   let pendingDrag = null;
   let searchHistory = [];
-  let measureMode = 'manual'; // 'manual' | 'walk'
+  let measureMode = 'manual';
   let lastWalkAutoPoint = null;
   let lastGpsAccuracy = null;
   let gpsCardHideTimer = null;
   let isSearchedSession = false;
   let searchedCenter = null;
   let isCaptureOnlyYellowDot = false;
-  let refAreaM2 = null;               // 기준면적 (㎡)
-  let lastMeasuredM2 = 0;             // 최근 측정 면적 (㎡)
-  const DRAG_THRESHOLD_PX = 6;
+  let refAreaM2 = null;
+  let lastMeasuredM2 = 0;
+  const DRAG_THRESHOLD_PX = 7;
 
-  /* GPS 필터링 상태 */
-  let lastValidRawFix = null;        // { latLng, timestamp, accuracy }
+  let lastValidRawFix = null;
   let lastAcceptedAtMs = 0;
   let recentSmoothPoints = [];
 
@@ -677,6 +658,25 @@
     polygon: null,
     perimeterLine: null
   };
+
+  function syncOverlaysAndPolygon() {
+    if (!map) return;
+    if (state.polygon) {
+      state.polygon.setPath(state.points);
+    }
+    syncVertexOverlays();
+  }
+
+  function releaseMapDragLock(delayMs = 50) {
+    if (dragResetTimer) {
+      clearTimeout(dragResetTimer);
+      dragResetTimer = null;
+    }
+    dragResetTimer = setTimeout(() => {
+      isDraggingMap = false;
+      dragResetTimer = null;
+    }, delayMs);
+  }
 
   function isValidCoord(lat, lng) {
     return (
@@ -704,7 +704,6 @@
     return R * c;
   }
 
-  /* 기준면적(㎡·평) 동기화 및 오차율 표시 */
   function formatCompactNumber(num) {
     if (!Number.isFinite(num)) return '0';
     const rounded = Math.round(num * 10) / 10;
@@ -746,12 +745,12 @@
     badge.classList.remove('ok', 'over');
 
     if (!refAreaM2 || refAreaM2 <= 0) {
-      badge.textContent = '오차';
+      badge.textContent = '오차 -';
       return;
     }
 
     if (state.points.length < 3 || lastMeasuredM2 <= 0) {
-      badge.textContent = '오차 ';
+      badge.textContent = '오차 대기';
       return;
     }
 
@@ -802,7 +801,6 @@
     }
   }
 
-  /* 오차 반경 + 이상 속도 필터링 + 이동 평균 스무딩 */
   function processGpsFix(rawLatLng, accuracyMeters, timestampMs = Date.now(), options = {}) {
     if (!rawLatLng) return null;
     const acc = (typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters) && accuracyMeters > 0)
@@ -870,7 +868,6 @@
     }
   }
 
-  /* L1 확대 상태에서 화면 픽셀 및 실제 거리 기준 가장 가까운 선분 사이에 끼워 넣을 인덱스 반환 */
   function findNearestSegmentInsertIndex(clickLatLng) {
     if (!map || !clickLatLng || state.points.length < 2) return -1;
     if (map.getLevel() > INSERT_MAX_LEVEL) return -1;
@@ -946,13 +943,12 @@
 
   function syncVertexOverlays() {
     state.overlays.forEach((ov, idx) => {
-      if (state.points[idx]) {
+      if (state.points[idx] && ov) {
         ov.setPosition(state.points[idx]);
       }
     });
   }
 
-  /* 규칙형 도보 자동 간격: 지도 확대 레벨(map.getLevel) + 누적 핀 개수 상한 */
   function getWalkStepMeters() {
     const level = map ? map.getLevel() : 1;
     const count = state.points.length;
@@ -974,7 +970,6 @@
     return step;
   }
 
-  /* 노란 내 위치 점 오른쪽 GPS 오차(±m) 1줄 태그 갱신 */
   function syncYellowDotSideCard(accuracyMeters, autoHideMs = 0) {
     if (typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters) && accuracyMeters > 0) {
       lastGpsAccuracy = Math.max(1, Math.round(accuracyMeters));
@@ -1024,7 +1019,6 @@
     syncYellowDotSideCard(null, isWalk ? 0 : 8000);
   }
 
-  /* 도보 ↔ 수동 자유 전환 시 기존 점·선 유지 및 검색 세션 도보 차단 */
   function setMeasureMode(nextMode) {
     if (nextMode !== 'manual' && nextMode !== 'walk') return;
     hideCaptureOnlyYellowDot();
@@ -1226,12 +1220,12 @@
         setReferenceAreaM2(saved.refAreaM2, 'restore');
       }
 
-      if (saved.center && isValidCoord(saved.center.lat, saved.center.lng)) {
-        map.setCenter(new kakao.maps.LatLng(saved.center.lat, saved.center.lng));
-      }
       if (typeof saved.level === 'number' && Number.isFinite(saved.level)) {
         const clampedLevel = Math.min(14, Math.max(1, Math.round(saved.level)));
         map.setLevel(clampedLevel);
+      }
+      if (saved.center && isValidCoord(saved.center.lat, saved.center.lng)) {
+        map.setCenter(new kakao.maps.LatLng(saved.center.lat, saved.center.lng));
       }
 
       const hasSavedPoints = Array.isArray(saved.points) && saved.points.length > 0;
@@ -1255,6 +1249,9 @@
       if (hasSavedPoints && state.points[0]) {
         map.setCenter(state.points[0]);
       }
+
+      map.relayout();
+      syncOverlaysAndPolygon();
     } catch (err) {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
     }
@@ -1283,15 +1280,18 @@
     });
 
     kakao.maps.event.addListener(map, 'dragstart', function () {
+      if (dragResetTimer) {
+        clearTimeout(dragResetTimer);
+        dragResetTimer = null;
+      }
       isDraggingMap = true;
       hideCaptureOnlyYellowDot();
     });
 
     kakao.maps.event.addListener(map, 'dragend', function () {
       saveStateToStorage();
-      setTimeout(() => {
-        isDraggingMap = false;
-      }, 200);
+      syncOverlaysAndPolygon();
+      releaseMapDragLock(40);
     });
 
     kakao.maps.event.addListener(map, 'click', function (mouseEvent) {
@@ -1303,13 +1303,23 @@
         searchWrap.classList.remove('open');
         return;
       }
-      addPoint(mouseEvent.latLng);
+      if (mouseEvent && mouseEvent.latLng) {
+        addPoint(mouseEvent.latLng);
+      }
     });
 
     kakao.maps.event.addListener(map, 'zoom_changed', function () {
       hideCaptureOnlyYellowDot();
       updateZoomBadge();
+      syncOverlaysAndPolygon();
       saveStateToStorage();
+    });
+
+    kakao.maps.event.addListener(map, 'idle', function () {
+      syncOverlaysAndPolygon();
+      if (myLocationOverlay && myLocationOverlay.getMap()) {
+        myLocationOverlay.setPosition(myLocationOverlay.getPosition());
+      }
     });
 
     restoreStateFromStorage();
@@ -1359,6 +1369,7 @@
     const movedIdx = draggingIndex;
     draggingIndex = null;
     if (map) map.setDraggable(true);
+    syncOverlaysAndPolygon();
     if (movedIdx === 0 && state.points[0]) {
       updateAddressFromCoord(state.points[0]);
     } else {
@@ -1389,7 +1400,10 @@
       syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
     }
     if (map) {
-      setTimeout(() => map.relayout(), 50);
+      setTimeout(() => {
+        map.relayout();
+        syncOverlaysAndPolygon();
+      }, 60);
     }
   }
 
