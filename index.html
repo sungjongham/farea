@@ -667,6 +667,13 @@
     perimeterLine: null
   };
 
+  function syncGeometryOverlays() {
+    syncVertexOverlays();
+    if (state.polygon) {
+      state.polygon.setPath(state.points);
+    }
+  }
+
   function refreshMapLayout() {
     if (!map) return;
     const prevCenter = map.getCenter();
@@ -674,6 +681,7 @@
     if (prevCenter) {
       map.setCenter(prevCenter);
     }
+    syncGeometryOverlays();
   }
 
   function cancelPendingLongPress() {
@@ -1290,6 +1298,7 @@
       if (hasSavedPoints && state.points[0]) {
         map.setCenter(state.points[0]);
       }
+      syncGeometryOverlays();
     } catch (err) {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
     }
@@ -1323,7 +1332,12 @@
     });
 
     kakao.maps.event.addListener(map, 'dragend', function () {
+      syncGeometryOverlays();
       scheduleSaveState(250);
+    });
+
+    kakao.maps.event.addListener(map, 'idle', function () {
+      syncGeometryOverlays();
     });
 
     kakao.maps.event.addListener(map, 'click', function (mouseEvent) {
@@ -1343,6 +1357,7 @@
     kakao.maps.event.addListener(map, 'zoom_changed', function () {
       cancelPendingLongPress();
       hideCaptureOnlyYellowDot();
+      syncGeometryOverlays();
       updateZoomBadge();
       scheduleSaveState(250);
     });
@@ -1393,7 +1408,8 @@
     draggingIndex = null;
     document.querySelectorAll('.pt-dot-hit.is-dragging').forEach(el => el.classList.remove('is-dragging'));
     if (map) map.setDraggable(true);
-    if (movedIdx === 0 && state.points[0]) {
+    syncGeometryOverlays();
+    if (movedIdx === 0 && state.points[0] && !isSearchedSession) {
       updateAddressFromCoord(state.points[0]);
     } else {
       scheduleSaveState(200);
@@ -1418,6 +1434,8 @@
           isCaptureOnlyYellowDot = true;
           showYellowDot(randSpot, Math.round(4 + Math.random() * 4), 0);
         }
+      } else if (myLocationOverlay && myLocationOverlay.getPosition()) {
+        myLocationOverlay.setMap(map);
       }
     } else {
       hideCaptureOnlyYellowDot();
@@ -1474,8 +1492,8 @@
 
     const shouldLookupAddr =
       !options.skipAddressLookup &&
-      !isSearchedSession &&
-      (state.points.length === 1 || !currentJibun);
+      state.points.length === 1 &&
+      (!isSearchedSession || !currentJibun);
 
     if (shouldLookupAddr) {
       updateAddressFromCoord(latLng, true);
@@ -1501,20 +1519,9 @@
     });
   }
 
-  function syncPolygonPathFast() {
-    if (!state.polygon) return;
-    const currentPath = state.points.slice();
-    state.polygon.setPath(currentPath);
-    requestAnimationFrame(() => {
-      if (state.polygon) {
-        state.polygon.setPath(state.points.slice());
-      }
-    });
-  }
-
   function updateCalculations() {
     if (!state.polygon || !state.perimeterLine) return;
-    syncPolygonPathFast();
+    syncGeometryOverlays();
 
     const tM2 = state.points.length >= 3 ? state.polygon.getArea() : 0;
     const tPyeong = tM2 / PYEONG_PER_M2;
@@ -1593,16 +1600,18 @@
     lastWalkAutoPoint = null;
     recentSmoothPoints = [];
 
-    if (isSearchedSession) {
+    if (!keepAddress) {
+      isSearchedSession = false;
+      searchedCenter = null;
+      currentJibun = '';
+      document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
+    } else if (isSearchedSession) {
       if (!searchedCenter && map) {
         searchedCenter = map.getCenter();
       }
       if (currentJibun) {
         document.getElementById('addressText').innerText = currentJibun;
       }
-    } else if (!keepAddress) {
-      currentJibun = '';
-      document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
     }
     updateCalculations();
     saveStateToStorage();
