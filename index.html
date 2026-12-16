@@ -23,11 +23,11 @@
       touch-action: none;
     }
 
-    /* 화면 중앙 고정 십자선 */
+    /* 화면 중앙 고정 십자선 (컴팩트 사이즈) */
     .center-crosshair {
       position: fixed;
       top: 50%; left: 50%;
-      width: 28px; height: 28px;
+      width: 18px; height: 18px;
       transform: translate(-50%, -50%);
       pointer-events: none;
       z-index: 9;
@@ -37,14 +37,14 @@
       content: "";
       position: absolute;
       background: rgba(255, 255, 255, 0.96);
-      box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+      box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
     }
     .center-crosshair::before {
-      top: 50%; left: 0; right: 0; height: 2px;
+      top: 50%; left: 0; right: 0; height: 1.5px;
       transform: translateY(-50%);
     }
     .center-crosshair::after {
-      left: 50%; top: 0; bottom: 0; width: 2px;
+      left: 50%; top: 0; bottom: 0; width: 1.5px;
       transform: translateX(-50%);
     }
 
@@ -371,7 +371,6 @@
       display: flex;
     }
 
-    /* 꼭짓점 마커: 히트 영역 축소 + 롱프레스(350ms) 시에만 드래그 활성 표시 */
     .pt-dot-hit {
       width: 18px; height: 18px;
       display: flex; align-items: center; justify-content: center;
@@ -568,7 +567,7 @@
 </div>
 
 <div class="bottom-wrap">
-  <div class="copyright-stamp" aria-hidden="true">© Joe Ham · XXVI</div>
+  <div class="copyright-stamp" aria-hidden="true">© 2026 Joe Ham · XXVI</div>
   <div class="bottom-bar">
     <button class="action-btn btn-gps" onclick="moveToMyLocation()" title="내 위치" aria-label="내 위치">
       <svg viewBox="0 0 24 24">
@@ -633,7 +632,6 @@
   const GPS_MAX_SPEED_MPS = 6.5;
   const GPS_SMOOTH_WINDOW = 3;
 
-  /* 롱프레스(꾹 누르기) 기준: 350ms 이상 누른 채 유지해야 꼭짓점 이동 시작 */
   const LONG_PRESS_DRAG_MS = 350;
   const LONG_PRESS_CANCEL_PX = 8;
 
@@ -642,7 +640,10 @@
   let isSkyview = true;
   let isCadastral = false;
   let isCaptureMode = false;
+  let isMapPanning = false;
+  let lastPanEndMs = 0;
   let saveStorageTimer = null;
+  let resizeTimer = null;
   let currentJibun = '';
   let draggingIndex = null;
   let pendingLongPress = null;
@@ -667,6 +668,15 @@
     polygon: null,
     perimeterLine: null
   };
+
+  function refreshMapLayout() {
+    if (!map) return;
+    const prevCenter = map.getCenter();
+    map.relayout();
+    if (prevCenter) {
+      map.setCenter(prevCenter);
+    }
+  }
 
   function cancelPendingLongPress() {
     if (!pendingLongPress) return;
@@ -758,7 +768,7 @@
     }
 
     if (state.points.length < 3 || lastMeasuredM2 <= 0) {
-      badge.textContent = '오차';
+      badge.textContent = '오차 대기';
       return;
     }
 
@@ -1139,6 +1149,16 @@
 
   window.addEventListener('load', function () {
     startMapBootstrap();
+    refreshMapLayout();
+  });
+
+  window.addEventListener('resize', function () {
+    if (!map) return;
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      resizeTimer = null;
+      refreshMapLayout();
+    }, 150);
   });
 
   function loadSearchHistory() {
@@ -1300,16 +1320,20 @@
     });
 
     kakao.maps.event.addListener(map, 'dragstart', function () {
+      isMapPanning = true;
       cancelPendingLongPress();
       hideCaptureOnlyYellowDot();
     });
 
     kakao.maps.event.addListener(map, 'dragend', function () {
+      isMapPanning = false;
+      lastPanEndMs = Date.now();
       scheduleSaveState(250);
     });
 
     kakao.maps.event.addListener(map, 'click', function (mouseEvent) {
-      if (isCaptureMode || draggingIndex !== null) return;
+      if (isCaptureMode || draggingIndex !== null || isMapPanning) return;
+      if (Date.now() - lastPanEndMs < 120) return;
       hideCaptureOnlyYellowDot();
       if (measureMode !== 'manual') return;
       const searchWrap = document.getElementById('searchWrap');
@@ -1331,6 +1355,7 @@
 
     restoreStateFromStorage();
     updateZoomBadge();
+    refreshMapLayout();
     saveStateToStorage();
 
     window.addEventListener('pointermove', handlePointDragMove, { passive: false });
@@ -1349,7 +1374,6 @@
   function handlePointDragMove(e) {
     if (!map) return;
 
-    /* 0.35초가 지나기 전에 손가락을 움직이면 지도 이동 의도로 간주하고 롱프레스 취소 */
     if (draggingIndex === null && pendingLongPress) {
       const dx = e.clientX - pendingLongPress.startX;
       const dy = e.clientY - pendingLongPress.startY;
@@ -1406,7 +1430,7 @@
       syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
     }
     if (map) {
-      setTimeout(() => map.relayout(), 50);
+      setTimeout(() => refreshMapLayout(), 60);
     }
   }
 
@@ -1528,11 +1552,11 @@
         : null;
     }
 
-    if (state.points.length === 0) {
+    if (state.points.length === 0 && !isSearchedSession) {
       currentJibun = '';
       document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
     } else if (!currentJibun) {
-      updateAddressFromCoord(state.points[state.points.length - 1], true);
+      updateAddressFromCoord(state.points[state.points.length - 1] || searchedCenter, true);
     }
     updateCalculations();
     scheduleSaveState(150);
@@ -1561,9 +1585,15 @@
 
     lastWalkAutoPoint = null;
     recentSmoothPoints = [];
-    if (!keepAddress) {
-      isSearchedSession = false;
-      searchedCenter = null;
+
+    if (isSearchedSession) {
+      if (!searchedCenter && map) {
+        searchedCenter = map.getCenter();
+      }
+      if (currentJibun) {
+        document.getElementById('addressText').innerText = currentJibun;
+      }
+    } else if (!keepAddress) {
       currentJibun = '';
       document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
     }
@@ -1687,10 +1717,10 @@
         const searchedRoad = result[0].road_address ? result[0].road_address.address_name : '';
         const nextAddr = searchedJibun || searchedRoad || query;
 
-        clearCurrent(true, true);
         isSearchedSession = true;
         searchedCenter = coords;
         currentJibun = nextAddr;
+        clearCurrent(true, true);
         document.getElementById('addressText').innerText = nextAddr;
         map.setCenter(coords);
         map.setLevel(1);
