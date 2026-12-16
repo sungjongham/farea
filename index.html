@@ -657,6 +657,9 @@
   let refAreaM2 = null;
   let lastMeasuredM2 = 0;
 
+  let isMapDragging = false;
+  let lastDragEndAtMs = 0;
+
   let lastValidRawFix = null;
   let lastAcceptedAtMs = 0;
   let recentSmoothPoints = [];
@@ -951,7 +954,7 @@
     });
 
     hitEl.addEventListener('pointerdown', function (e) {
-      if (isCaptureMode || measureMode !== 'manual') return;
+      if (isCaptureMode || measureMode !== 'manual' || isMapDragging) return;
       cancelPendingLongPress();
       const currentIdx = state.overlays.indexOf(overlay);
       if (currentIdx === -1) return;
@@ -959,6 +962,7 @@
       const startX = e.clientX;
       const startY = e.clientY;
       const timer = setTimeout(() => {
+        if (isMapDragging) return;
         const latestIdx = state.overlays.indexOf(overlay);
         if (latestIdx === -1) return;
         draggingIndex = latestIdx;
@@ -1319,20 +1323,31 @@
     });
 
     kakao.maps.event.addListener(map, 'dragstart', function () {
+      isMapDragging = true;
       cancelPendingLongPress();
     });
 
     kakao.maps.event.addListener(map, 'dragend', function () {
+      isMapDragging = false;
+      lastDragEndAtMs = Date.now();
       syncGeometryOverlays();
       scheduleSaveState(250);
     });
 
+    kakao.maps.event.addListener(map, 'center_changed', function () {
+      if (!isMapDragging) {
+        syncGeometryOverlays();
+      }
+    });
+
     kakao.maps.event.addListener(map, 'idle', function () {
+      isMapDragging = false;
       syncGeometryOverlays();
     });
 
     kakao.maps.event.addListener(map, 'click', function (mouseEvent) {
-      if (isCaptureMode || draggingIndex !== null) return;
+      if (isCaptureMode || draggingIndex !== null || isMapDragging) return;
+      if (Date.now() - lastDragEndAtMs < 180) return;
       if (measureMode !== 'manual') return;
       const searchWrap = document.getElementById('searchWrap');
       if (searchWrap.classList.contains('open')) {
@@ -1369,7 +1384,7 @@
   }
 
   function handlePointDragMove(e) {
-    if (!map) return;
+    if (!map || isMapDragging) return;
 
     /* 0.35초가 지나기 전에 손가락을 움직이면 지도 이동 의도로 간주하고 롱프레스 취소 */
     if (draggingIndex === null && pendingLongPress) {
@@ -1739,6 +1754,3 @@
 </script>
 </body>
 </html>
-```[cite: 3]
-
-현장에서 테스트해 보신 뒤, 점과 경계선이 여전히 어긋나는 상황이나 주소·노란 점 동작에서 어색한 부분이 있으면 바로 말씀해 주세요.
