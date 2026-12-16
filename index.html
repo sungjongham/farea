@@ -640,8 +640,6 @@
   let isSkyview = true;
   let isCadastral = false;
   let isCaptureMode = false;
-  let isMapPanning = false;
-  let lastPanEndMs = 0;
   let saveStorageTimer = null;
   let resizeTimer = null;
   let currentJibun = '';
@@ -1320,20 +1318,16 @@
     });
 
     kakao.maps.event.addListener(map, 'dragstart', function () {
-      isMapPanning = true;
       cancelPendingLongPress();
       hideCaptureOnlyYellowDot();
     });
 
     kakao.maps.event.addListener(map, 'dragend', function () {
-      isMapPanning = false;
-      lastPanEndMs = Date.now();
       scheduleSaveState(250);
     });
 
     kakao.maps.event.addListener(map, 'click', function (mouseEvent) {
-      if (isCaptureMode || draggingIndex !== null || isMapPanning) return;
-      if (Date.now() - lastPanEndMs < 120) return;
+      if (isCaptureMode || draggingIndex !== null) return;
       hideCaptureOnlyYellowDot();
       if (measureMode !== 'manual') return;
       const searchWrap = document.getElementById('searchWrap');
@@ -1479,7 +1473,9 @@
     }
 
     const shouldLookupAddr =
-      !options.skipAddressLookup && (state.points.length === 1 || !currentJibun);
+      !options.skipAddressLookup &&
+      !isSearchedSession &&
+      (state.points.length === 1 || !currentJibun);
 
     if (shouldLookupAddr) {
       updateAddressFromCoord(latLng, true);
@@ -1505,9 +1501,20 @@
     });
   }
 
+  function syncPolygonPathFast() {
+    if (!state.polygon) return;
+    const currentPath = state.points.slice();
+    state.polygon.setPath(currentPath);
+    requestAnimationFrame(() => {
+      if (state.polygon) {
+        state.polygon.setPath(state.points.slice());
+      }
+    });
+  }
+
   function updateCalculations() {
     if (!state.polygon || !state.perimeterLine) return;
-    state.polygon.setPath(state.points);
+    syncPolygonPathFast();
 
     const tM2 = state.points.length >= 3 ? state.polygon.getArea() : 0;
     const tPyeong = tM2 / PYEONG_PER_M2;
@@ -1724,7 +1731,6 @@
         document.getElementById('addressText').innerText = nextAddr;
         map.setCenter(coords);
         map.setLevel(1);
-        updateAddressFromCoord(coords);
         saveSearchHistoryItem(query);
         document.getElementById('searchWrap').classList.remove('open');
         saveStateToStorage();
