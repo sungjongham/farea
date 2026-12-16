@@ -371,18 +371,25 @@
       display: flex;
     }
 
+    /* 꼭짓점 마커: 히트 영역 축소 + 롱프레스(350ms) 시에만 드래그 활성 표시 */
     .pt-dot-hit {
-      width: 28px; height: 28px;
+      width: 18px; height: 18px;
       display: flex; align-items: center; justify-content: center;
-      cursor: grab; touch-action: none;
+      cursor: pointer;
     }
-    .pt-dot-hit:active { cursor: grabbing; }
     .pt-dot-total {
-      width: 4.5px; height: 4.5px; border-radius: 50%;
+      width: 5px; height: 5px; border-radius: 50%;
       background: #ff1e42;
       border: 1px solid #ffffff;
       box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.78), 0 1px 3px rgba(0, 0, 0, 0.7);
       pointer-events: none;
+      transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+    }
+    .pt-dot-hit.is-dragging .pt-dot-total {
+      transform: scale(2.4);
+      background: #facc15;
+      border: 1.5px solid #0f172a;
+      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55), 0 2px 6px rgba(0, 0, 0, 0.85);
     }
 
     .yellow-dot-wrap {
@@ -626,17 +633,19 @@
   const GPS_MAX_SPEED_MPS = 6.5;
   const GPS_SMOOTH_WINDOW = 3;
 
+  /* 롱프레스(꾹 누르기) 기준: 350ms 이상 누른 채 유지해야 꼭짓점 이동 시작 */
+  const LONG_PRESS_DRAG_MS = 350;
+  const LONG_PRESS_CANCEL_PX = 8;
+
   let map, geocoder, myLocationOverlay = null, watchId = null;
   let mapInitialized = false;
   let isSkyview = true;
   let isCadastral = false;
   let isCaptureMode = false;
-  let isDraggingMap = false;
-  let dragResetTimer = null;
   let saveStorageTimer = null;
   let currentJibun = '';
   let draggingIndex = null;
-  let pendingDrag = null;
+  let pendingLongPress = null;
   let searchHistory = [];
   let measureMode = 'manual';
   let lastWalkAutoPoint = null;
@@ -647,7 +656,6 @@
   let isCaptureOnlyYellowDot = false;
   let refAreaM2 = null;
   let lastMeasuredM2 = 0;
-  const DRAG_THRESHOLD_PX = 7;
 
   let lastValidRawFix = null;
   let lastAcceptedAtMs = 0;
@@ -660,23 +668,12 @@
     perimeterLine: null
   };
 
-  function syncOverlaysAndPolygon() {
-    if (!map) return;
-    if (state.polygon) {
-      state.polygon.setPath(state.points);
+  function cancelPendingLongPress() {
+    if (!pendingLongPress) return;
+    if (pendingLongPress.timer) {
+      clearTimeout(pendingLongPress.timer);
     }
-    syncVertexOverlays();
-  }
-
-  function releaseMapDragLock(delayMs = 40) {
-    if (dragResetTimer) {
-      clearTimeout(dragResetTimer);
-      dragResetTimer = null;
-    }
-    dragResetTimer = setTimeout(() => {
-      isDraggingMap = false;
-      dragResetTimer = null;
-    }, delayMs);
+    pendingLongPress = null;
   }
 
   function scheduleSaveState(delayMs = 250) {
@@ -937,14 +934,29 @@
     });
 
     hitEl.addEventListener('pointerdown', function (e) {
-      if (isCaptureMode) return;
-      e.stopPropagation();
+      if (isCaptureMode || measureMode !== 'manual') return;
+      cancelPendingLongPress();
       const currentIdx = state.overlays.indexOf(overlay);
       if (currentIdx === -1) return;
-      pendingDrag = {
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const timer = setTimeout(() => {
+        const latestIdx = state.overlays.indexOf(overlay);
+        if (latestIdx === -1) return;
+        draggingIndex = latestIdx;
+        pendingLongPress = null;
+        hitEl.classList.add('is-dragging');
+        if (map) map.setDraggable(false);
+        if (navigator.vibrate) navigator.vibrate(25);
+      }, LONG_PRESS_DRAG_MS);
+
+      pendingLongPress = {
         index: currentIdx,
-        startX: e.clientX,
-        startY: e.clientY
+        startX: startX,
+        startY: startY,
+        timer: timer,
+        el: hitEl
       };
     });
 
@@ -1260,9 +1272,6 @@
       if (hasSavedPoints && state.points[0]) {
         map.setCenter(state.points[0]);
       }
-
-      map.relayout();
-      syncOverlaysAndPolygon();
     } catch (err) {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
     }
@@ -1291,24 +1300,16 @@
     });
 
     kakao.maps.event.addListener(map, 'dragstart', function () {
-      if (dragResetTimer) {
-        clearTimeout(dragResetTimer);
-        dragResetTimer = null;
-      }
-      isDraggingMap = true;
+      cancelPendingLongPress();
       hideCaptureOnlyYellowDot();
     });
 
     kakao.maps.event.addListener(map, 'dragend', function () {
       scheduleSaveState(250);
-      if (state.points.length > 0) {
-        syncVertexOverlays();
-      }
-      releaseMapDragLock(40);
     });
 
     kakao.maps.event.addListener(map, 'click', function (mouseEvent) {
-      if (isCaptureMode || draggingIndex !== null || isDraggingMap) return;
+      if (isCaptureMode || draggingIndex !== null) return;
       hideCaptureOnlyYellowDot();
       if (measureMode !== 'manual') return;
       const searchWrap = document.getElementById('searchWrap');
@@ -1322,24 +1323,10 @@
     });
 
     kakao.maps.event.addListener(map, 'zoom_changed', function () {
+      cancelPendingLongPress();
       hideCaptureOnlyYellowDot();
       updateZoomBadge();
-      if (state.points.length > 0) {
-        syncVertexOverlays();
-      }
       scheduleSaveState(250);
-    });
-
-    kakao.maps.event.addListener(map, 'idle', function () {
-      if (state.points.length > 0) {
-        syncOverlaysAndPolygon();
-      }
-      if (myLocationOverlay && myLocationOverlay.getMap()) {
-        const pos = myLocationOverlay.getPosition();
-        if (pos && isValidCoord(pos.getLat(), pos.getLng())) {
-          myLocationOverlay.setPosition(pos);
-        }
-      }
     });
 
     restoreStateFromStorage();
@@ -1362,16 +1349,14 @@
   function handlePointDragMove(e) {
     if (!map) return;
 
-    if (draggingIndex === null && pendingDrag) {
-      const dx = e.clientX - pendingDrag.startX;
-      const dy = e.clientY - pendingDrag.startY;
-      if (Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
-        draggingIndex = pendingDrag.index;
-        pendingDrag = null;
-        map.setDraggable(false);
-      } else {
-        return;
+    /* 0.35초가 지나기 전에 손가락을 움직이면 지도 이동 의도로 간주하고 롱프레스 취소 */
+    if (draggingIndex === null && pendingLongPress) {
+      const dx = e.clientX - pendingLongPress.startX;
+      const dy = e.clientY - pendingLongPress.startY;
+      if (Math.hypot(dx, dy) >= LONG_PRESS_CANCEL_PX) {
+        cancelPendingLongPress();
       }
+      return;
     }
 
     if (draggingIndex === null) return;
@@ -1384,10 +1369,11 @@
   }
 
   function handlePointDragEnd() {
-    pendingDrag = null;
+    cancelPendingLongPress();
     if (draggingIndex === null) return;
     const movedIdx = draggingIndex;
     draggingIndex = null;
+    document.querySelectorAll('.pt-dot-hit.is-dragging').forEach(el => el.classList.remove('is-dragging'));
     if (map) map.setDraggable(true);
     if (movedIdx === 0 && state.points[0]) {
       updateAddressFromCoord(state.points[0]);
@@ -1400,6 +1386,7 @@
     isCaptureMode = !isCaptureMode;
     document.body.classList.toggle('capture-mode', isCaptureMode);
     if (isCaptureMode) {
+      cancelPendingLongPress();
       document.getElementById('searchWrap').classList.remove('open');
       if (measureMode === 'walk') {
         measureMode = 'manual';
@@ -1419,12 +1406,7 @@
       syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
     }
     if (map) {
-      setTimeout(() => {
-        map.relayout();
-        if (state.points.length > 0) {
-          syncOverlaysAndPolygon();
-        }
-      }, 60);
+      setTimeout(() => map.relayout(), 50);
     }
   }
 
@@ -1530,6 +1512,7 @@
 
   function undoPoint() {
     hideCaptureOnlyYellowDot();
+    cancelPendingLongPress();
     if (state.points.length === 0) return;
     state.points.pop();
     const ov = state.overlays.pop();
@@ -1557,12 +1540,12 @@
 
   function clearCurrent(keepAddress = false, resetMode = false) {
     hideCaptureOnlyYellowDot();
+    cancelPendingLongPress();
     if (saveStorageTimer) {
       clearTimeout(saveStorageTimer);
       saveStorageTimer = null;
     }
     draggingIndex = null;
-    pendingDrag = null;
     if (map) map.setDraggable(true);
 
     if (resetMode) {
