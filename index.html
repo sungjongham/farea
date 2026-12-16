@@ -1301,7 +1301,6 @@
 
     kakao.maps.event.addListener(map, 'dragstart', function () {
       cancelPendingLongPress();
-      hideCaptureOnlyYellowDot();
     });
 
     kakao.maps.event.addListener(map, 'dragend', function () {
@@ -1310,7 +1309,6 @@
 
     kakao.maps.event.addListener(map, 'click', function (mouseEvent) {
       if (isCaptureMode || draggingIndex !== null) return;
-      hideCaptureOnlyYellowDot();
       if (measureMode !== 'manual') return;
       const searchWrap = document.getElementById('searchWrap');
       if (searchWrap.classList.contains('open')) {
@@ -1324,7 +1322,6 @@
 
     kakao.maps.event.addListener(map, 'zoom_changed', function () {
       cancelPendingLongPress();
-      hideCaptureOnlyYellowDot();
       updateZoomBadge();
       scheduleSaveState(250);
     });
@@ -1375,7 +1372,7 @@
     draggingIndex = null;
     document.querySelectorAll('.pt-dot-hit.is-dragging').forEach(el => el.classList.remove('is-dragging'));
     if (map) map.setDraggable(true);
-    if (movedIdx === 0 && state.points[0]) {
+    if (movedIdx === 0 && state.points[0] && !isSearchedSession) {
       updateAddressFromCoord(state.points[0]);
     } else {
       scheduleSaveState(200);
@@ -1400,6 +1397,8 @@
           isCaptureOnlyYellowDot = true;
           showYellowDot(randSpot, Math.round(4 + Math.random() * 4), 0);
         }
+      } else if (myLocationOverlay && myLocationOverlay.getPosition()) {
+        myLocationOverlay.setMap(map);
       }
     } else {
       hideCaptureOnlyYellowDot();
@@ -1417,20 +1416,17 @@
 
   function zoomIn() {
     if (!map) return;
-    hideCaptureOnlyYellowDot();
     const lv = map.getLevel();
     if (lv > 1) map.setLevel(lv - 1);
   }
 
   function zoomOut() {
     if (!map) return;
-    hideCaptureOnlyYellowDot();
     const lv = map.getLevel();
     if (lv < 14) map.setLevel(lv + 1);
   }
 
   function toggleSearch() {
-    hideCaptureOnlyYellowDot();
     const wrap = document.getElementById('searchWrap');
     wrap.classList.toggle('open');
     if (wrap.classList.contains('open')) {
@@ -1455,7 +1451,9 @@
     }
 
     const shouldLookupAddr =
-      !options.skipAddressLookup && (state.points.length === 1 || !currentJibun);
+      !options.skipAddressLookup &&
+      state.points.length === 1 &&
+      !isSearchedSession;
 
     if (shouldLookupAddr) {
       updateAddressFromCoord(latLng, true);
@@ -1511,7 +1509,6 @@
   }
 
   function undoPoint() {
-    hideCaptureOnlyYellowDot();
     cancelPendingLongPress();
     if (state.points.length === 0) return;
     state.points.pop();
@@ -1528,7 +1525,7 @@
         : null;
     }
 
-    if (state.points.length === 0) {
+    if (state.points.length === 0 && !isSearchedSession) {
       currentJibun = '';
       document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
     } else if (!currentJibun) {
@@ -1539,7 +1536,6 @@
   }
 
   function clearCurrent(keepAddress = false, resetMode = false) {
-    hideCaptureOnlyYellowDot();
     cancelPendingLongPress();
     if (saveStorageTimer) {
       clearTimeout(saveStorageTimer);
@@ -1561,9 +1557,10 @@
 
     lastWalkAutoPoint = null;
     recentSmoothPoints = [];
+    isSearchedSession = false;
+    searchedCenter = null;
+
     if (!keepAddress) {
-      isSearchedSession = false;
-      searchedCenter = null;
       currentJibun = '';
       document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
     }
@@ -1573,7 +1570,6 @@
 
   function toggleSkyview() {
     if (!map) return;
-    hideCaptureOnlyYellowDot();
     isSkyview = !isSkyview;
     map.setMapTypeId(isSkyview ? kakao.maps.MapTypeId.HYBRID : kakao.maps.MapTypeId.ROADMAP);
     document.getElementById('btnSky').classList.toggle('active', isSkyview);
@@ -1581,7 +1577,6 @@
 
   function toggleCadastral() {
     if (!map) return;
-    hideCaptureOnlyYellowDot();
     isCadastral = !isCadastral;
     if (isCadastral) {
       map.addOverlayMapTypeId(kakao.maps.MapTypeId.USE_DISTRICT);
@@ -1694,7 +1689,6 @@
         document.getElementById('addressText').innerText = nextAddr;
         map.setCenter(coords);
         map.setLevel(1);
-        updateAddressFromCoord(coords);
         saveSearchHistoryItem(query);
         document.getElementById('searchWrap').classList.remove('open');
         saveStateToStorage();
