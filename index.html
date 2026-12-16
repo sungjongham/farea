@@ -652,7 +652,6 @@
   let gpsCardHideTimer = null;
   let isSearchedSession = false;
   let searchedCenter = null;
-  let isCaptureOnlyYellowDot = false;
   let refAreaM2 = null;
   let lastMeasuredM2 = 0;
 
@@ -667,11 +666,19 @@
     perimeterLine: null
   };
 
+  function rebuildPolygonClean() {
+    if (!state.polygon || !map) return;
+    const cleanPath = state.points
+      .filter(p => p && typeof p.getLat === 'function' && typeof p.getLng === 'function')
+      .map(p => new kakao.maps.LatLng(p.getLat(), p.getLng()));
+    state.polygon.setMap(null);
+    state.polygon.setPath(cleanPath);
+    state.polygon.setMap(map);
+  }
+
   function syncGeometryOverlays() {
     syncVertexOverlays();
-    if (state.polygon) {
-      state.polygon.setPath(state.points);
-    }
+    rebuildPolygonClean();
   }
 
   function refreshMapLayout() {
@@ -872,26 +879,6 @@
     return new kakao.maps.LatLng(avgLat, avgLng);
   }
 
-  function getRandomCoordAround(baseLatLng, minMeters = 6, maxMeters = 18) {
-    const target = baseLatLng || (map ? map.getCenter() : null);
-    if (!target) return null;
-    const dist = minMeters + Math.random() * Math.max(1, maxMeters - minMeters);
-    const bearing = Math.random() * Math.PI * 2;
-    const latRad = target.getLat() * Math.PI / 180;
-    const dLat = (dist * Math.cos(bearing)) / 111320;
-    const metersPerLng = Math.max(10000, 111320 * Math.cos(latRad));
-    const dLng = (dist * Math.sin(bearing)) / metersPerLng;
-    return new kakao.maps.LatLng(target.getLat() + dLat, target.getLng() + dLng);
-  }
-
-  function hideCaptureOnlyYellowDot() {
-    if (!isCaptureOnlyYellowDot) return;
-    isCaptureOnlyYellowDot = false;
-    if (myLocationOverlay) {
-      myLocationOverlay.setMap(null);
-    }
-  }
-
   function findNearestSegmentInsertIndex(clickLatLng) {
     if (!map || !clickLatLng || state.points.length < 2) return -1;
     if (map.getLevel() > INSERT_MAX_LEVEL) return -1;
@@ -1060,7 +1047,6 @@
 
   function setMeasureMode(nextMode) {
     if (nextMode !== 'manual' && nextMode !== 'walk') return;
-    hideCaptureOnlyYellowDot();
 
     if (nextMode === 'walk' && isSearchedSession) {
       alert('검색 주소 세션에서는 도보 자동 측정을 사용할 수 없습니다.');
@@ -1328,7 +1314,6 @@
 
     kakao.maps.event.addListener(map, 'dragstart', function () {
       cancelPendingLongPress();
-      hideCaptureOnlyYellowDot();
     });
 
     kakao.maps.event.addListener(map, 'dragend', function () {
@@ -1342,7 +1327,6 @@
 
     kakao.maps.event.addListener(map, 'click', function (mouseEvent) {
       if (isCaptureMode || draggingIndex !== null) return;
-      hideCaptureOnlyYellowDot();
       if (measureMode !== 'manual') return;
       const searchWrap = document.getElementById('searchWrap');
       if (searchWrap.classList.contains('open')) {
@@ -1356,7 +1340,6 @@
 
     kakao.maps.event.addListener(map, 'zoom_changed', function () {
       cancelPendingLongPress();
-      hideCaptureOnlyYellowDot();
       syncGeometryOverlays();
       updateZoomBadge();
       scheduleSaveState(250);
@@ -1427,18 +1410,11 @@
         recentSmoothPoints = [];
         renderMeasureModeUI();
       }
-      if (isSearchedSession && map) {
-        const baseCoord = searchedCenter || (state.points[0] || map.getCenter());
-        const randSpot = getRandomCoordAround(baseCoord, 6, 18);
-        if (randSpot) {
-          isCaptureOnlyYellowDot = true;
-          showYellowDot(randSpot, Math.round(4 + Math.random() * 4), 0);
-        }
-      } else if (myLocationOverlay && myLocationOverlay.getPosition()) {
+      if (myLocationOverlay && myLocationOverlay.getPosition()) {
         myLocationOverlay.setMap(map);
       }
+      startWatchMyLocation();
     } else {
-      hideCaptureOnlyYellowDot();
       syncYellowDotSideCard(null, measureMode === 'walk' ? 0 : 8000);
     }
     if (map) {
@@ -1453,20 +1429,17 @@
 
   function zoomIn() {
     if (!map) return;
-    hideCaptureOnlyYellowDot();
     const lv = map.getLevel();
     if (lv > 1) map.setLevel(lv - 1);
   }
 
   function zoomOut() {
     if (!map) return;
-    hideCaptureOnlyYellowDot();
     const lv = map.getLevel();
     if (lv < 14) map.setLevel(lv + 1);
   }
 
   function toggleSearch() {
-    hideCaptureOnlyYellowDot();
     const wrap = document.getElementById('searchWrap');
     wrap.classList.toggle('open');
     if (wrap.classList.contains('open')) {
@@ -1549,7 +1522,6 @@
   }
 
   function undoPoint() {
-    hideCaptureOnlyYellowDot();
     cancelPendingLongPress();
     if (state.points.length === 0) return;
     state.points.pop();
@@ -1577,7 +1549,6 @@
   }
 
   function clearCurrent(keepAddress = false, resetMode = false) {
-    hideCaptureOnlyYellowDot();
     cancelPendingLongPress();
     if (saveStorageTimer) {
       clearTimeout(saveStorageTimer);
@@ -1594,24 +1565,22 @@
     state.points = [];
     state.overlays.forEach(ov => ov.setMap(null));
     state.overlays = [];
-    if (state.polygon) state.polygon.setPath([]);
+    if (state.polygon) {
+      state.polygon.setMap(null);
+      state.polygon.setPath([]);
+      state.polygon.setMap(map);
+    }
     if (state.perimeterLine) state.perimeterLine.setPath([]);
 
     lastWalkAutoPoint = null;
     recentSmoothPoints = [];
 
+    isSearchedSession = false;
+    searchedCenter = null;
+
     if (!keepAddress) {
-      isSearchedSession = false;
-      searchedCenter = null;
       currentJibun = '';
       document.getElementById('addressText').innerText = '지도 터치 시 지번 표시';
-    } else if (isSearchedSession) {
-      if (!searchedCenter && map) {
-        searchedCenter = map.getCenter();
-      }
-      if (currentJibun) {
-        document.getElementById('addressText').innerText = currentJibun;
-      }
     }
     updateCalculations();
     saveStateToStorage();
@@ -1619,7 +1588,6 @@
 
   function toggleSkyview() {
     if (!map) return;
-    hideCaptureOnlyYellowDot();
     isSkyview = !isSkyview;
     map.setMapTypeId(isSkyview ? kakao.maps.MapTypeId.HYBRID : kakao.maps.MapTypeId.ROADMAP);
     document.getElementById('btnSky').classList.toggle('active', isSkyview);
@@ -1627,7 +1595,6 @@
 
   function toggleCadastral() {
     if (!map) return;
-    hideCaptureOnlyYellowDot();
     isCadastral = !isCadastral;
     if (isCadastral) {
       map.addOverlayMapTypeId(kakao.maps.MapTypeId.USE_DISTRICT);
@@ -1673,7 +1640,6 @@
 
     watchId = navigator.geolocation.watchPosition(
       pos => {
-        if (isCaptureOnlyYellowDot) return;
         const rawLoc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
         const smoothedLoc = processGpsFix(rawLoc, pos.coords.accuracy, Date.now(), {
           enableSmoothing: measureMode === 'walk'
@@ -1693,7 +1659,6 @@
       if (!silent) alert('이 기기에서 위치 정보를 지원하지 않습니다.');
       return;
     }
-    hideCaptureOnlyYellowDot();
     navigator.geolocation.getCurrentPosition(
       pos => {
         const rawLoc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
@@ -1720,7 +1685,6 @@
 
   function searchAddress(overrideQuery) {
     if (!geocoder || !map) return;
-    hideCaptureOnlyYellowDot();
     const rawQuery = typeof overrideQuery === 'string'
       ? overrideQuery
       : document.getElementById('searchInput').value;
@@ -1733,10 +1697,10 @@
         const searchedRoad = result[0].road_address ? result[0].road_address.address_name : '';
         const nextAddr = searchedJibun || searchedRoad || query;
 
+        clearCurrent(true, true);
         isSearchedSession = true;
         searchedCenter = coords;
         currentJibun = nextAddr;
-        clearCurrent(true, true);
         document.getElementById('addressText').innerText = nextAddr;
         map.setCenter(coords);
         map.setLevel(1);
