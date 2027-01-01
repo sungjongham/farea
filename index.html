@@ -23,11 +23,11 @@
       touch-action: none;
     }
 
-    /* 화면 중앙 고정 십자선 */
+    /* 화면 중앙 고정 십자선 (축소) */
     .center-crosshair {
       position: fixed;
       top: 50%; left: 50%;
-      width: 28px; height: 28px;
+      width: 18px; height: 18px;
       transform: translate(-50%, -50%);
       pointer-events: none;
       z-index: 9;
@@ -37,14 +37,14 @@
       content: "";
       position: absolute;
       background: rgba(255, 255, 255, 0.96);
-      box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+      box-shadow: 0 0 2.5px rgba(0, 0, 0, 0.92);
     }
     .center-crosshair::before {
-      top: 50%; left: 0; right: 0; height: 2px;
+      top: 50%; left: 0; right: 0; height: 1.5px;
       transform: translateY(-50%);
     }
     .center-crosshair::after {
-      left: 50%; top: 0; bottom: 0; width: 2px;
+      left: 50%; top: 0; bottom: 0; width: 1.5px;
       transform: translateX(-50%);
     }
 
@@ -133,7 +133,7 @@
       color: #0284c7; font-size: 14px; font-weight: 900; margin-left: 4px;
     }
 
-    /* 기준면적 입력 및 실시간 오차율 행 */
+    /* 기준면적 입력 및 [차이면적] [오차율] 행 */
     .ref-error-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       margin-top: 3px; padding-top: 4px;
@@ -170,15 +170,21 @@
       flex-shrink: 0; cursor: pointer;
     }
     .ref-clear-btn:active { background: #cbd5e1; }
+    .diff-error-group {
+      display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+    }
+    .diff-area-text,
     .error-badge {
-      padding: 2px 7px; border-radius: 8px;
-      font-size: 11.5px; font-weight: 900; white-space: nowrap;
+      padding: 2px 6px; border-radius: 8px;
+      font-size: 11px; font-weight: 900; white-space: nowrap;
       background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;
       flex-shrink: 0;
     }
+    .diff-area-text.ok,
     .error-badge.ok {
       background: #dcfce7; color: #15803d; border-color: #4ade80;
     }
+    .diff-area-text.over,
     .error-badge.over {
       background: #fee2e2; color: #b91c1c; border-color: #f87171;
     }
@@ -371,7 +377,7 @@
       display: flex;
     }
 
-    /* 꼭짓점 마커: 히트 영역 축소 + 롱프레스(350ms) 시에만 드래그 활성 표시 */
+    /* 꼭짓점 마커 */
     .pt-dot-hit {
       width: 18px; height: 18px;
       display: flex; align-items: center; justify-content: center;
@@ -500,7 +506,10 @@
       </span>
       <button type="button" class="ref-clear-btn" id="btnClearRefArea" onclick="clearRefArea()" title="기준면적 지우기" aria-label="기준면적 지우기">×</button>
     </div>
-    <span class="error-badge" id="errorRateBadge">오차 -</span>
+    <div class="diff-error-group">
+      <span class="diff-area-text" id="diffAreaText">차이 -</span>
+      <span class="error-badge" id="errorRateBadge">오차 -</span>
+    </div>
   </div>
 </div>
 
@@ -623,6 +632,7 @@
   const MAX_HISTORY = 10;
   const PYEONG_PER_M2 = 3.305785;
   const ERROR_TOLERANCE_PCT = 10;
+  const DIFF_AREA_THRESHOLD_M2 = 1000;
   const INSERT_MAX_LEVEL = 1;
   const INSERT_MAX_PX = 8;
   const INSERT_MAX_METERS = 12;
@@ -633,7 +643,6 @@
   const GPS_MAX_SPEED_MPS = 6.5;
   const GPS_SMOOTH_WINDOW = 3;
 
-  /* 롱프레스(꾹 누르기) 기준: 350ms 이상 누른 채 유지해야 꼭짓점 이동 시작 */
   const LONG_PRESS_DRAG_MS = 350;
   const LONG_PRESS_CANCEL_PX = 8;
 
@@ -767,31 +776,33 @@
 
   function updateErrorRateDisplay(measuredM2) {
     lastMeasuredM2 = typeof measuredM2 === 'number' && Number.isFinite(measuredM2) ? measuredM2 : 0;
+    const diffEl = document.getElementById('diffAreaText');
     const badge = document.getElementById('errorRateBadge');
     if (!badge) return;
 
-    badge.classList.remove('ok', 'over');
+    const targets = [diffEl, badge].filter(Boolean);
+    targets.forEach(el => el.classList.remove('ok', 'over'));
 
-    if (!refAreaM2 || refAreaM2 <= 0) {
+    if (!refAreaM2 || refAreaM2 <= 0 || state.points.length < 3 || lastMeasuredM2 <= 0) {
+      if (diffEl) diffEl.textContent = '차이 -';
       badge.textContent = '오차 -';
       return;
     }
 
-    if (state.points.length < 3 || lastMeasuredM2 <= 0) {
-      badge.textContent = '오차';
-      return;
-    }
+    const diffM2 = lastMeasuredM2 - refAreaM2;
+    const absDiffM2 = Math.abs(diffM2);
+    const diffPct = (diffM2 / refAreaM2) * 100;
+    const diffSign = diffM2 >= 0 ? '+' : '-';
+    const pctSign = diffPct > 0 ? '+' : '';
 
-    const diffPct = ((lastMeasuredM2 - refAreaM2) / refAreaM2) * 100;
-    const sign = diffPct > 0 ? '+' : '';
-    const formattedPct = `${sign}${diffPct.toFixed(1)}%`;
-    badge.textContent = `오차 ${formattedPct}`;
-
-    if (Math.abs(diffPct) <= ERROR_TOLERANCE_PCT) {
-      badge.classList.add('ok');
-    } else {
-      badge.classList.add('over');
+    if (diffEl) {
+      diffEl.textContent = `${diffSign}${Math.round(absDiffM2).toLocaleString()}㎡`;
     }
+    badge.textContent = `오차 ${pctSign}${diffPct.toFixed(1)}%`;
+
+    const isOver = Math.abs(diffPct) >= ERROR_TOLERANCE_PCT || absDiffM2 >= DIFF_AREA_THRESHOLD_M2;
+    const statusClass = isOver ? 'over' : 'ok';
+    targets.forEach(el => el.classList.add(statusClass));
   }
 
   function initRefAreaInputs() {
@@ -1386,7 +1397,6 @@
   function handlePointDragMove(e) {
     if (!map || isMapDragging) return;
 
-    /* 0.35초가 지나기 전에 손가락을 움직이면 지도 이동 의도로 간주하고 롱프레스 취소 */
     if (draggingIndex === null && pendingLongPress) {
       const dx = e.clientX - pendingLongPress.startX;
       const dy = e.clientY - pendingLongPress.startY;
