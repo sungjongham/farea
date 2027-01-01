@@ -133,34 +133,39 @@
       color: #0284c7; font-size: 14px; font-weight: 900; margin-left: 4px;
     }
 
-    /* 기준면적 입력 및 [Δ 차이면적] [% 오차율] 행 */
+    /* 기준면적 입력 및 [Δ 차이면적] [% 오차율] 3등분 행 */
     .ref-error-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: center;
+      gap: 8px;
       margin-top: 3px; padding-top: 4px;
       border-top: 1px dashed #cbd5e1;
       font-size: 11.5px; font-weight: 800; color: #334155;
       touch-action: pan-y;
     }
     .ref-input-group {
-      display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap;
+      grid-column: 1 / span 2;
+      display: flex; align-items: center; gap: 6px;
       min-width: 0;
     }
     .ref-label {
       color: #0f172a; font-weight: 900; flex-shrink: 0;
     }
     .ref-input-wrap {
+      flex: 1; min-width: 0;
       display: inline-flex; align-items: center; gap: 2px;
       background: #f8fafc; border: 1px solid #94a3b8; border-radius: 7px;
       padding: 2px 6px;
     }
     .ref-input {
-      width: 72px; border: none; background: transparent;
+      width: 100%; min-width: 0; border: none; background: transparent;
       font-size: 12px; font-weight: 900; color: #0f172a;
       text-align: right; outline: none;
       touch-action: manipulation;
     }
     .ref-unit {
-      font-size: 10.5px; font-weight: 800; color: #475569;
+      font-size: 10.5px; font-weight: 800; color: #475569; flex-shrink: 0;
     }
     .ref-clear-btn {
       border: none; background: #e2e8f0; color: #334155;
@@ -171,18 +176,31 @@
     }
     .ref-clear-btn:active { background: #cbd5e1; }
     .diff-error-group {
-      display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+      grid-column: 3;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
     }
     .metric-chip {
-      display: inline-flex; align-items: center; gap: 3px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      width: 100%; min-width: 0; min-height: 22px;
       padding: 2px 7px; border-radius: 999px;
-      font-size: 11px; font-weight: 900; white-space: nowrap;
+      font-size: 11px; font-weight: 900; white-space: nowrap; line-height: 1;
       font-variant-numeric: tabular-nums;
       background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;
-      flex-shrink: 0;
     }
     .metric-sym {
-      font-size: 10.5px; font-weight: 900; line-height: 1; opacity: 0.9;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 900; line-height: 1; opacity: 0.92;
+      transform: translateY(-0.5px); flex-shrink: 0;
+    }
+    .chip-val {
+      display: inline-flex; align-items: center; line-height: 1;
+    }
+    .chip-val:empty {
+      display: none;
     }
     .metric-chip.ok {
       background: #dcfce7; color: #15803d; border-color: #4ade80;
@@ -507,11 +525,11 @@
     <div class="diff-error-group">
       <span class="metric-chip" id="diffAreaText" title="차이면적" aria-label="차이면적">
         <span class="metric-sym" aria-hidden="true">Δ</span>
-        <span class="chip-val">-</span>
+        <span class="chip-val"></span>
       </span>
       <span class="metric-chip" id="errorRateBadge" title="오차율" aria-label="오차율">
         <span class="metric-sym" aria-hidden="true">%</span>
-        <span class="chip-val">-</span>
+        <span class="chip-val"></span>
       </span>
     </div>
   </div>
@@ -788,8 +806,8 @@
     targets.forEach(el => el.classList.remove('ok', 'over'));
 
     if (!refAreaM2 || refAreaM2 <= 0 || state.points.length < 3 || lastMeasuredM2 <= 0) {
-      setChipValue(diffEl, '-');
-      setChipValue(badge, '-');
+      setChipValue(diffEl, '');
+      setChipValue(badge, '');
       return;
     }
 
@@ -1749,4 +1767,3 @@
 </script>
 </body>
 </html>
-```[cite: 1]
