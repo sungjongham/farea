@@ -133,7 +133,7 @@
       color: #0284c7; font-size: 14px; font-weight: 900; margin-left: 4px;
     }
 
-    /* 기준면적 입력 및 [차이면적] [오차율] 행 */
+    /* 기준면적 입력 및 [Δ 차이면적] [% 오차율] 행 */
     .ref-error-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       margin-top: 3px; padding-top: 4px;
@@ -171,21 +171,23 @@
     }
     .ref-clear-btn:active { background: #cbd5e1; }
     .diff-error-group {
-      display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
     }
-    .diff-area-text,
-    .error-badge {
-      padding: 2px 7px; border-radius: 8px;
-      font-size: 11.5px; font-weight: 900; white-space: nowrap;
+    .metric-chip {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 7px; border-radius: 999px;
+      font-size: 11px; font-weight: 900; white-space: nowrap;
+      font-variant-numeric: tabular-nums;
       background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;
       flex-shrink: 0;
     }
-    .diff-area-text.ok,
-    .error-badge.ok {
+    .metric-sym {
+      font-size: 10.5px; font-weight: 900; line-height: 1; opacity: 0.9;
+    }
+    .metric-chip.ok {
       background: #dcfce7; color: #15803d; border-color: #4ade80;
     }
-    .diff-area-text.over,
-    .error-badge.over {
+    .metric-chip.over {
       background: #fee2e2; color: #b91c1c; border-color: #f87171;
     }
 
@@ -503,8 +505,14 @@
       <button type="button" class="ref-clear-btn" id="btnClearRefArea" onclick="clearRefArea()" title="기준면적 지우기" aria-label="기준면적 지우기">×</button>
     </div>
     <div class="diff-error-group">
-      <span class="diff-area-text" id="diffAreaText">차이 -</span>
-      <span class="error-badge" id="errorRateBadge">오차 -</span>
+      <span class="metric-chip" id="diffAreaText" title="차이면적" aria-label="차이면적">
+        <span class="metric-sym" aria-hidden="true">Δ</span>
+        <span class="chip-val">-</span>
+      </span>
+      <span class="metric-chip" id="errorRateBadge" title="오차율" aria-label="오차율">
+        <span class="metric-sym" aria-hidden="true">%</span>
+        <span class="chip-val">-</span>
+      </span>
     </div>
   </div>
 </div>
@@ -764,6 +772,12 @@
     scheduleSaveState(100);
   }
 
+  function setChipValue(el, text) {
+    if (!el) return;
+    const valEl = el.querySelector('.chip-val');
+    if (valEl) valEl.textContent = text;
+  }
+
   function updateErrorRateDisplay(measuredM2) {
     lastMeasuredM2 = typeof measuredM2 === 'number' && Number.isFinite(measuredM2) ? measuredM2 : 0;
     const diffEl = document.getElementById('diffAreaText');
@@ -774,8 +788,8 @@
     targets.forEach(el => el.classList.remove('ok', 'over'));
 
     if (!refAreaM2 || refAreaM2 <= 0 || state.points.length < 3 || lastMeasuredM2 <= 0) {
-      if (diffEl) diffEl.textContent = '차이 -';
-      badge.textContent = '오차 -';
+      setChipValue(diffEl, '-');
+      setChipValue(badge, '-');
       return;
     }
 
@@ -785,10 +799,8 @@
     const diffSign = diffM2 >= 0 ? '+' : '-';
     const pctSign = diffPct > 0 ? '+' : '';
 
-    if (diffEl) {
-      diffEl.textContent = `${diffSign}${Math.round(absDiffM2).toLocaleString()}㎡`;
-    }
-    badge.textContent = `오차 ${pctSign}${diffPct.toFixed(1)}%`;
+    setChipValue(diffEl, `${diffSign}${Math.round(absDiffM2).toLocaleString()}㎡`);
+    setChipValue(badge, `${pctSign}${diffPct.toFixed(1)}`);
 
     const isOver = Math.abs(diffPct) >= ERROR_TOLERANCE_PCT || absDiffM2 >= DIFF_AREA_THRESHOLD_M2;
     const statusClass = isOver ? 'over' : 'ok';
@@ -1737,3 +1749,4 @@
 </script>
 </body>
 </html>
+```[cite: 1]
