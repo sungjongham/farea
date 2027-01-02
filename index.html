@@ -143,14 +143,11 @@
       min-width: 0;
     }
     .area-title-wrap {
-      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-      height: 22px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 22px; flex-shrink: 0;
     }
     .area-icon {
       width: 22px; height: 22px; flex-shrink: 0; display: block;
-    }
-    .area-colon {
-      font-size: 14px; font-weight: 900; color: #334155; line-height: 1;
     }
     .area-m2-cell {
       display: inline-flex; align-items: center; justify-content: flex-end;
@@ -197,42 +194,20 @@
     }
     .ref-icon-wrap {
       display: inline-flex; align-items: center; justify-content: center;
-      width: 24px; height: 22px; flex-shrink: 0;
+      width: 24px; height: 24px; flex-shrink: 0;
     }
     .ref-icon-wrap svg {
-      width: 22px; height: 22px; display: block;
+      width: 24px; height: 24px; display: block;
     }
     .ref-input-group {
       display: flex; align-items: center; gap: 4px;
       min-width: 0;
     }
-    /* 상단 측정 면적과 동일한 다각형(폴리곤) 모형 입력칸 */
     .ref-input-wrap {
-      position: relative;
-      flex: 1; min-width: 0; height: 28px;
+      flex: 1; min-width: 0; height: 25px;
       display: inline-flex; align-items: center; gap: 2px;
-      padding: 0 9px;
-      isolation: isolate;
-    }
-    .ref-poly-bg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: -1;
-      pointer-events: none;
-    }
-    .ref-poly-bg polygon {
-      fill: rgba(225, 29, 72, 0.08);
-      stroke: #e11d48;
-      stroke-width: 1.6;
-      vector-effect: non-scaling-stroke;
-      transition: fill 0.15s ease, stroke 0.15s ease;
-    }
-    .ref-input-wrap:focus-within .ref-poly-bg polygon {
-      fill: rgba(225, 29, 72, 0.16);
-      stroke: #be123c;
-      stroke-width: 2;
+      background: #f8fafc; border: 1.2px solid #64748b; border-radius: 7px;
+      padding: 0 6px;
     }
     .ref-input {
       width: 100%; min-width: 0; border: none; background: transparent;
@@ -607,7 +582,6 @@
           stroke-linejoin="round"
         />
       </svg>
-      <span class="area-colon" aria-hidden="true">:</span>
     </span>
     <span class="area-m2-cell" id="totalM2">0.0 ㎡</span>
     <span class="area-pyeong-cell">(<span id="totalPyeong">0.0</span> py)</span>
@@ -622,21 +596,22 @@
   <div class="ref-error-row" id="refErrorRow">
     <span class="ref-icon-wrap" title="가입면적" aria-label="가입면적">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M4.5 13V4.2A1.7 1.7 0 0 1 6.2 2.5h6.1A1.7 1.7 0 0 1 14 4.2v1.6" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M4.5 12.2V4.2A1.7 1.7 0 0 1 6.2 2.5h6.1A1.7 1.7 0 0 1 14 4.2v1.6" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
         <line x1="7" y1="5.8" x2="11.2" y2="5.8" stroke="#60a5fa" stroke-width="1.6" stroke-linecap="round"/>
         <line x1="7" y1="8.6" x2="10.4" y2="8.6" stroke="#60a5fa" stroke-width="1.6" stroke-linecap="round"/>
         <path d="M17.5 4.2l4 1.5v3.4c0 2.9-1.7 5-4 5.8-2.3-.8-4-2.9-4-5.8V5.7l4-1.5z" fill="#0284c7" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
         <polyline points="15.7 9.2 17.0 10.5 19.4 8.0" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-        <polygon points="2.5,19.2 8.2,14.2 21.5,16.1 16.5,21.5" fill="#84cc16" stroke="#0369a1" stroke-width="1.7" stroke-linejoin="round"/>
-        <line x1="7.2" y1="19.8" x2="12.2" y2="14.9" stroke="#ecfccb" stroke-width="1.1"/>
-        <line x1="11.8" y1="20.5" x2="16.8" y2="15.5" stroke="#ecfccb" stroke-width="1.1"/>
+        <polygon
+          points="2.5,16.5 16.5,14.2 21.8,19.4 18.6,22.4 4.2,21.8"
+          fill="rgba(225, 29, 72, 0.25)"
+          stroke="#e11d48"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+        />
       </svg>
     </span>
     <div class="ref-input-group">
       <span class="ref-input-wrap">
-        <svg class="ref-poly-bg" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
-          <polygon points="4,5 88,1.5 98.5,14 93,26.5 2,25" />
-        </svg>
         <input type="number" inputmode="decimal" step="any" min="0" id="refM2Input" class="ref-input" placeholder="0" aria-label="기준면적 제곱미터" />
         <span class="ref-unit">㎡</span>
       </span>
