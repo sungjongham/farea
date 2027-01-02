@@ -136,8 +136,9 @@
     }
 
     .area-display {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      display: flex; align-items: center; justify-content: flex-start; gap: 8px;
       padding: 1px 0 0 2px;
+      min-width: 0;
     }
     .area-title-wrap {
       display: inline-flex; align-items: center; justify-content: center;
@@ -147,25 +148,31 @@
       width: 22px; height: 22px; flex-shrink: 0; display: block;
     }
     .area-values {
-      display: inline-flex; align-items: baseline; justify-content: flex-end;
-      font-size: 16px; font-weight: 900; color: #e11d48; text-align: right; letter-spacing: -0.3px;
-      white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 4px;
+      font-size: 15.5px; font-weight: 900; color: #e11d48; text-align: left; letter-spacing: -0.3px;
+      line-height: 1.15;
+      min-width: 0;
     }
     .area-pyeong {
-      color: #0f172a; font-size: 15px; font-weight: 900; margin-left: 3px;
+      display: inline-flex; align-items: center;
+      color: #0f172a; font-size: 14.5px; font-weight: 900; line-height: 1.15;
     }
     .perimeter-inline {
-      display: inline-flex; align-items: center;
-      color: #0369a1; font-size: 14px; font-weight: 900; margin-left: 6px;
+      display: inline-flex; align-items: center; gap: 3px;
+      color: #0284c7; font-size: 14px; font-weight: 900; line-height: 1;
+      margin-left: 2px;
     }
     .perimeter-dot {
-      margin-right: 5px;
+      display: inline-flex; align-items: center; line-height: 1;
+      margin-right: 1px;
     }
     .perimeter-icon {
       width: 19px; height: 19px;
-      margin-right: 4px; flex-shrink: 0;
-      stroke: currentColor; fill: rgba(2, 132, 199, 0.12);
-      stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round;
+      flex-shrink: 0; display: block;
+    }
+    .perimeter-val,
+    .perimeter-unit {
+      display: inline-flex; align-items: center; line-height: 1;
     }
 
     /* 기준면적(가입면적) 입력 및 [Δ 차이면적] [% 오차율] 4:3:3 행 */
@@ -562,9 +569,9 @@
       <svg class="area-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <polygon
           points="2.5,7.2 16.5,4.2 21.8,13.2 18.6,19.8 4.2,18.8"
-          fill="rgba(225, 29, 72, 0.25)"
-          stroke="#e11d48"
-          stroke-width="2.5"
+          fill="#e11d48"
+          stroke="#be123c"
+          stroke-width="2.2"
           stroke-linejoin="round"
         />
       </svg>
@@ -572,7 +579,7 @@
     <span class="area-values">
       <span id="totalM2">0.0 ㎡</span>
       <span class="area-pyeong">(<span id="totalPyeong">0.0</span> py)</span>
-      <span class="perimeter-inline" id="perimeterWrap" style="display:none;"><span class="perimeter-dot">·</span><svg class="perimeter-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3" stroke-dasharray="5.5 2.5"/></svg><span id="perimeterM">0.0</span>m</span>
+      <span class="perimeter-inline" id="perimeterWrap" style="display:none;"><span class="perimeter-dot">·</span><svg class="perimeter-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polygon points="2.5,7.2 16.5,4.2 21.8,13.2 18.6,19.8 4.2,18.8" fill="#ffffff" stroke="#0284c7" stroke-width="2.9" stroke-linejoin="round"/></svg><span class="perimeter-val" id="perimeterM">0.0</span><span class="perimeter-unit">m</span></span>
     </span>
   </div>
 
@@ -1849,4 +1856,3 @@
 </script>
 </body>
 </html>
-```[cite: 1, 2, 3, 4, 5]
