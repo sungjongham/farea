@@ -136,7 +136,9 @@
     }
 
     .area-display {
-      display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr);
+      align-items: center; gap: 6px;
       padding: 1px 0 0 2px;
       min-width: 0;
     }
@@ -147,24 +149,23 @@
     .area-icon {
       width: 22px; height: 22px; flex-shrink: 0; display: block;
     }
-    .area-values {
-      display: inline-flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 4px;
-      font-size: 15.5px; font-weight: 900; color: #e11d48; text-align: left; letter-spacing: -0.3px;
-      line-height: 1.15;
+    .area-m2-cell {
+      display: inline-flex; align-items: center; justify-content: flex-start;
+      font-size: 15px; font-weight: 900; color: #e11d48; letter-spacing: -0.3px;
+      line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       min-width: 0;
     }
-    .area-pyeong {
-      display: inline-flex; align-items: center;
-      color: #0f172a; font-size: 14.5px; font-weight: 900; line-height: 1.15;
+    .area-pyeong-cell {
+      display: inline-flex; align-items: center; justify-content: center;
+      color: #0f172a; font-size: 13.5px; font-weight: 900; line-height: 1;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      min-width: 0;
     }
-    .perimeter-inline {
-      display: inline-flex; align-items: center; gap: 3px;
-      color: #0284c7; font-size: 14px; font-weight: 900; line-height: 1;
-      margin-left: 2px;
-    }
-    .perimeter-dot {
-      display: inline-flex; align-items: center; line-height: 1;
-      margin-right: 1px;
+    .perimeter-cell {
+      display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px;
+      color: #0284c7; font-size: 13.5px; font-weight: 900; line-height: 1;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      min-width: 0;
     }
     .perimeter-icon {
       width: 19px; height: 19px;
@@ -569,17 +570,20 @@
       <svg class="area-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <polygon
           points="2.5,7.2 16.5,4.2 21.8,13.2 18.6,19.8 4.2,18.8"
-          fill="#e11d48"
-          stroke="#be123c"
-          stroke-width="2.2"
+          fill="rgba(225, 29, 72, 0.25)"
+          stroke="#e11d48"
+          stroke-width="2.5"
           stroke-linejoin="round"
         />
       </svg>
     </span>
-    <span class="area-values">
-      <span id="totalM2">0.0 ㎡</span>
-      <span class="area-pyeong">(<span id="totalPyeong">0.0</span> py)</span>
-      <span class="perimeter-inline" id="perimeterWrap" style="display:none;"><span class="perimeter-dot">·</span><svg class="perimeter-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polygon points="2.5,7.2 16.5,4.2 21.8,13.2 18.6,19.8 4.2,18.8" fill="#ffffff" stroke="#0284c7" stroke-width="2.9" stroke-linejoin="round"/></svg><span class="perimeter-val" id="perimeterM">0.0</span><span class="perimeter-unit">m</span></span>
+    <span class="area-m2-cell" id="totalM2">0.0 ㎡</span>
+    <span class="area-pyeong-cell">(<span id="totalPyeong">0.0</span> py)</span>
+    <span class="perimeter-cell" id="perimeterWrap" style="visibility:hidden;">
+      <svg class="perimeter-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <polygon points="2.5,7.2 16.5,4.2 21.8,13.2 18.6,19.8 4.2,18.8" fill="#ffffff" stroke="#0284c7" stroke-width="2.9" stroke-linejoin="round"/>
+      </svg>
+      <span class="perimeter-val" id="perimeterM">0.0</span><span class="perimeter-unit">m</span>
     </span>
   </div>
 
@@ -1646,9 +1650,9 @@
       state.perimeterLine.setPath(closedPath);
       const lengthM = state.perimeterLine.getLength();
       perimeterM.innerText = lengthM.toFixed(1);
-      perimeterWrap.style.display = 'inline-flex';
+      perimeterWrap.style.visibility = 'visible';
     } else {
-      perimeterWrap.style.display = 'none';
+      perimeterWrap.style.visibility = 'hidden';
       perimeterM.innerText = '0.0';
     }
   }
